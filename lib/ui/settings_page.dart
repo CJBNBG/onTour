@@ -13,6 +13,7 @@ import '../models/start_grid_columns.dart';
 import '../models/step_count_mode.dart';
 import '../models/user_profile.dart';
 import '../services/app_preferences.dart';
+import '../services/battery_service.dart';
 import '../util/external_link.dart';
 import 'widgets/stacked_segment_label.dart';
 import 'widgets/camping_data_section.dart';
@@ -665,6 +666,63 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
         _buildAutoPauseReminderSection(context),
         const SizedBox(height: 32),
         _buildAltitudeCalibrationSection(context),
+        const SizedBox(height: 32),
+        _buildBatteryHintSection(context),
+      ],
+    );
+  }
+
+  /// Akku-Hinweis vor einer Aufzeichnung: zeigt den aktuellen Zustand und
+  /// erlaubt, den Hinweis wieder einzuschalten bzw. die Systemeinstellung
+  /// zu öffnen.
+  Widget _buildBatteryHintSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final dismissed = widget.preferences.batteryHintDismissed;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AutoHyphenatingText('Akku-Einstellung', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        AutoHyphenatingText(
+          'Damit eine Aufzeichnung auch bei ausgeschaltetem Display '
+          'zuverlässig weiterläuft, sollte der Akku für onTour auf '
+          '"Nicht eingeschränkt" stehen. Steht er anders, weist onTour '
+          'beim Start einer Aufzeichnung darauf hin.',
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        FutureBuilder<bool?>(
+          future: BatteryService.isUnrestricted(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const SizedBox.shrink();
+            }
+            final value = snapshot.data;
+            final text = switch (value) {
+              true => 'Aktuell: nicht eingeschränkt',
+              false => 'Aktuell: eingeschränkt oder optimiert',
+              null => 'Aktuell: nicht ermittelbar',
+            };
+            return AutoHyphenatingText(text);
+          },
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: BatteryService.openSettings,
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Akku-Einstellung öffnen'),
+            ),
+            if (dismissed)
+              TextButton(
+                onPressed: () => widget.preferences.setBatteryHintDismissed(false),
+                child: const Text('Hinweis wieder anzeigen'),
+              ),
+          ],
+        ),
       ],
     );
   }

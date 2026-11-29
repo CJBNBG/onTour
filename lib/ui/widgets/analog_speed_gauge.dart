@@ -128,7 +128,9 @@ class _GaugePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final radius = size.shortestSide / 2 * 0.95;
+    // final radius = math.min(size.width, size.height) / 2 * 0.9;
 
+    _drawShadow(canvas, center, radius);
     // Zifferblatt
     canvas.drawCircle(
       center,
@@ -176,6 +178,14 @@ class _GaugePainter extends CustomPainter {
 
     _drawTicksAndLabels(canvas, center, radius);
     _drawNeedle(canvas, center, radius);
+  }
+
+  /// Weicher Schlagschatten unter der Rose - verleiht Tiefe.
+  void _drawShadow(Canvas canvas, Offset center, double radius) {
+    final shadowPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.28)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
+    canvas.drawCircle(center.translate(0, radius * 0.05), radius, shadowPaint);
   }
 
   void _drawTicksAndLabels(Canvas canvas, Offset center, double radius) {

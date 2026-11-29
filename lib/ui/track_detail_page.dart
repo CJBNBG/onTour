@@ -17,6 +17,7 @@ import 'widgets/map_tile_layers.dart';
 import 'widgets/map_legend_button.dart';
 import 'widgets/map_style_button.dart';
 import 'widgets/north_lock_button.dart';
+import 'widgets/rename_track_dialog.dart';
 import 'widgets/track_profile_charts.dart';
 
 /// Detailansicht eines einzelnen gespeicherten Tracks: Streckenverlauf auf
@@ -62,6 +63,10 @@ class TrackDetailPage extends StatefulWidget {
 class _TrackDetailPageState extends State<TrackDetailPage> with SingleTickerProviderStateMixin {
   late final TabController _tabController = TabController(length: 2, vsync: this);
 
+  /// Der angezeigte Track - zunächst [TrackDetailPage.track], nach einem
+  /// Umbenennen die Kopie mit neuem Namen (nur der Name ändert sich).
+  late RecordedTrack _track = widget.track;
+
   final MapController _mapController = MapController();
   final TrackStorageService _storageService = TrackStorageService();
   final TrackImportExportService _importExportService = TrackImportExportService();
@@ -79,9 +84,7 @@ class _TrackDetailPageState extends State<TrackDetailPage> with SingleTickerProv
   double _rotationDegrees = 0;
 
   /// true, solange die Nordausrichtung "eingerastet" ist - siehe
-  /// NorthLockButton fuer die genaue Bedeutung. Bewusst NICHT persistiert
-  /// (siehe README Abschnitt 5), startet also bei jedem Seitenaufruf neu
-  /// im freien, drehbaren Ausgangszustand.
+  /// NorthLockButton fuer die genaue Bedeutung.
   bool _northLocked = true;
 
   @override
@@ -130,6 +133,17 @@ class _TrackDetailPageState extends State<TrackDetailPage> with SingleTickerProv
     );
   }
 
+  /// Benennt den Track um (Dialog, dann dieselbe Datei neu schreiben). Die
+  /// Liste in TrackPage lädt beim Zurückkehren immer neu.
+  Future<void> _handleRename() async {
+    final newName = await showRenameTrackDialog(context, _track.name);
+    if (newName == null || !mounted) return;
+    final renamed = _track.copyWith(name: newName);
+    await _storageService.save(renamed);
+    if (!mounted) return;
+    setState(() => _track = renamed);
+  }
+
   Future<void> _handleDelete() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -143,7 +157,7 @@ class _TrackDetailPageState extends State<TrackDetailPage> with SingleTickerProv
         // denen AutoHyphenatingTexts LayoutBuilder-Ansatz kollidiert.
         title: const Text('Track löschen?'),
         content: Text(
-          '"${widget.track.name}" wird endgültig gelöscht.',
+          '"${_track.name}" wird endgültig gelöscht.',
         ),
         actions: [
           // Bewusst normale Text-Widgets statt AutoHyphenatingText - siehe
@@ -175,12 +189,17 @@ class _TrackDetailPageState extends State<TrackDetailPage> with SingleTickerProv
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: AutoHyphenatingText(widget.track.name),
+        title: AutoHyphenatingText(_track.name),
         actions: [
+          IconButton(
+            tooltip: 'Umbenennen',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: _handleRename,
+          ),
           IconButton(
             tooltip: 'Als GPX exportieren',
             icon: const Icon(Icons.ios_share),
-            onPressed: () => _importExportService.exportTrack(widget.track),
+            onPressed: () => _importExportService.exportTrack(_track),
           ),
           IconButton(
             tooltip: 'Löschen',

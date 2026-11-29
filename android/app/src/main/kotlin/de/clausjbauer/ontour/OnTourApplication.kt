@@ -14,6 +14,9 @@ import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import android.content.Intent
+import android.os.PowerManager
+import android.provider.Settings
 
 /**
  * NEU (siehe README Abschnitt 21): Erzeugt beim Start des Android-Prozesses
@@ -62,6 +65,9 @@ import io.flutter.plugin.common.MethodChannel
 class OnTourApplication : Application() {
 
     companion object {
+        /** für die uneingeschränkte Akkunutzung durch die App **/
+        private const val CHANNEL_BATTERY = "ontour/battery"
+
         /** Eindeutige ID, unter der die Engine im FlutterEngineCache
          *  abgelegt wird - siehe MainActivity.provideFlutterEngine. */
         const val ENGINE_ID = "ontour_persistent_engine"
@@ -116,9 +122,53 @@ class OnTourApplication : Application() {
         setupNavigationChannel(flutterEngine)
         setupGeomagneticChannel(flutterEngine)
         setupAltitudeChannel(flutterEngine)
+        setupBatteryChannel(flutterEngine)
         setupGnssChannel(flutterEngine)
         // NEU (README Abschnitt 72): Schrittzähler-Kanäle.
         StepCounterBridge.register(applicationContext, flutterEngine)
+    }
+
+    /**
+    * Fragt ab, ob die App von der Akku-Optimierung ausgenommen ist
+    * ("Nicht eingeschränkt"), und öffnet bei Bedarf die zugehörige
+    * Systemeinstellung. ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+    * braucht KEINE Berechtigung im Manifest.
+    */
+    private fun setupBatteryChannel(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_BATTERY)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isUnrestricted" -> {
+                        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                        result.success(pm?.isIgnoringBatteryOptimizations(packageName))
+                    }
+                    "openSettings" -> {
+                        val opened = openBatterySettings()
+                        result.success(opened)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun openBatterySettings(): Boolean {
+        val intents = listOf(
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+            // Fallback: App-Info-Seite (dort Akku → Nicht eingeschränkt).
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = android.net.Uri.parse("package:$packageName")
+            },
+        )
+        for (intent in intents) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                return true
+            } catch (_: Exception) {
+                // nächsten Versuch probieren
+            }
+        }
+        return false
     }
 
     /**

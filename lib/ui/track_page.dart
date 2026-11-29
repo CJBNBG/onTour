@@ -27,8 +27,10 @@ import 'widgets/map_legend_button.dart';
 import 'widgets/map_style_button.dart';
 import 'widgets/north_lock_button.dart';
 import 'widgets/place_search_sheet.dart';
+import 'widgets/rename_track_dialog.dart';
 import 'widgets/track_profile_charts.dart';
 import 'widgets/camping_marker_layer.dart';
+import 'battery_hint_dialog.dart';
 
 /// Ergebnis des "Aufzeichnung beenden"-Dialogs (siehe _handleStop).
 enum _StopDialogAction { cancel, discard, save }
@@ -298,20 +300,37 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
 
   Future<void> _openTrackDetail(RecordedTrack track) async {
     Navigator.of(context).pop(); // Bottom Sheet schliessen
-    final shouldReload = await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => TrackDetailPage(track: track, preferences: widget.preferences),
       ),
     );
-    if (shouldReload == true) {
-      await _loadSavedTracks();
-    }
+    // Immer neu laden: Die Detailansicht kann den Track umbenannt oder
+    // gelöscht haben.
+    if (!mounted) return;
+    await _loadSavedTracks();
+  }
+
+  /// Benennt einen gespeicherten Track um (siehe README Abschnitt 78) - wird
+  /// wie [_handleDelete] aus der noch geöffneten Bottom Sheet aufgerufen und
+  /// aktualisiert sie über [setModalState].
+  Future<void> _handleRename(
+    RecordedTrack track,
+    BuildContext sheetContext,
+    StateSetter setModalState,
+  ) async {
+    final newName = await showRenameTrackDialog(context, track.name);
+    if (newName == null || !mounted) return;
+    await _storageService.save(track.copyWith(name: newName));
+    await _loadSavedTracks();
+    if (sheetContext.mounted) setModalState(() {});
   }
 
   Future<void> _handleStart() async {
-    // NEU (siehe README Abschnitt 38): start() ist jetzt async (kann bei
-    // sehr kurz zuvor beendeter Aufzeichnung intern kurz warten, siehe
-    // TrackRecordingService._minRestartGap) - deshalb hier awaited.
+    // Hinweis vor dem Start; die Aufzeichnung startet danach in jedem Fall,
+    // der Nutzer wird nicht blockiert.
+    await showBatteryHintIfNeeded(context, widget.preferences);
+    if (!mounted) return;
     await widget.recordingService.start();
   }
 
@@ -1499,13 +1518,23 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Kompakte Symbole: drei Aktionen sollen dem Namen nicht zu
+              // viel Breite nehmen.
+              IconButton(
+                tooltip: 'Umbenennen',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _handleRename(track, context, setModalState),
+              ),
               IconButton(
                 tooltip: 'Als GPX exportieren',
+                visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.ios_share),
                 onPressed: () => _handleExport(track),
               ),
               IconButton(
                 tooltip: 'Löschen',
+                visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => _handleDelete(track, context, setModalState),
               ),

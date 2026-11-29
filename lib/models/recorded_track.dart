@@ -45,6 +45,20 @@ class RecordedTrack {
     this.steps,
   });
 
+  /// Kopie mit geändertem Namen (alle übrigen Felder, auch die [id], bleiben
+  /// gleich - ein erneutes Speichern überschreibt dadurch dieselbe Datei,
+  /// siehe TrackStorageService.save). Für das Umbenennen eines Tracks.
+  RecordedTrack copyWith({String? name}) => RecordedTrack(
+        id: id,
+        name: name ?? this.name,
+        startTime: startTime,
+        endTime: endTime,
+        points: points,
+        distanceMeters: distanceMeters,
+        recordedDuration: recordedDuration,
+        steps: steps,
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,

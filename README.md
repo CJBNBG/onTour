@@ -1,6 +1,6 @@
 # onTour
 
-Flutter-App (Android) mit vier Ansichten (Tacho / Kompass / Track /
+Flutter-App (Android) mit fünf Ansichten (Start / Tacho / Kompass / Karte /
 Einstellungen), erreichbar über eine untere Navigationsleiste. Die
 Geschwindigkeitsanzeige ("Tacho") ist die Hauptfunktion und nimmt bewusst
 den größten Teil des Bildschirms ein.
@@ -129,6 +129,11 @@ angezeigt (siehe `lib/services/satellite_service.dart`).
 (ursprünglich, vor Einführung der Unterreiter, direkt auf der
 alleinigen Einstellungsseite).
 
+**Geltungsbereich (Nachtrag, Abschnitt 76):** Die Einstellung gilt nicht nur
+für die Tacho-Seite, sondern auch für die Tempo-Kachel der Start-Seite
+(`LiveDataService` liest `speedAccuracyMode`). Beide übernehmen eine Änderung
+beim nächsten Öffnen der Seite.
+
 Dort lässt sich unter "Genauigkeit der Geschwindigkeitsmessung" eine von
 drei Stufen wählen (`models/speed_accuracy_mode.dart`,
 `SpeedAccuracyMode`):
@@ -168,6 +173,10 @@ wieder in ihrem jeweils sinnvollen Ausgangszustand (aktuelle Position bzw.
 passend eingerahmter Streckenverlauf, Drehsperre stets zunächst
 deaktiviert), das ist eine kurzfristige Bedienhilfe, kein dauerhaftes
 Einstellungsmerkmal.
+
+**Nachtrag (Abschnitt 76):** Der Anfangszustand der Nordsperre hängt von der
+Seite ab: Der Karten-Tab (früher "Track-Seite") startet eingerastet, die
+Track-Detailansicht frei drehbar.
 
 ## 6. Stillstandserkennung über den Beschleunigungssensor
 
@@ -1454,6 +1463,11 @@ ausschließlich die Darstellung, nicht die Speicherung.
 
 ## 25. Wählbares Positionsformat auf der Kompass-Seite (DMS/DMM/DD/UTM)
 
+**Nachtrag (Abschnitt 58/76):** Die Position steht seit Abschnitt 58 nicht mehr
+auf der Kompass-Seite, sondern in der Kachel "Position" der Start-Seite. Das
+gewählte Format gilt dort; in den Einstellungen heißt der Eintrag "Positionsformat
+(Start-Seite)".
+
 **Motivation:** Bislang war DMS (Grad/Minuten/Sekunden) das einzige,
 fest einprogrammierte Anzeigeformat für die aktuelle Position auf der
 Kompass-Seite. Je nach Hintergrund sind aber unterschiedliche Formate
@@ -2644,9 +2658,11 @@ hätte der Sensor eine Pause sofort wieder aufgehoben.
   schnellerer Weg erhalten (z. B. Motor aus).
 - **Fortsetzen nur per GPS:** Eine automatische Pause wird NICHT mehr durch
   den Bewegungssensor aufgehoben, sondern erst, wenn zwei aufeinanderfolgende
-  GPS-Messwerte mindestens 1,0 m/s (3,6 km/h) zeigen. Die Schwelle liegt
-  bewusst über der Pausenschwelle (Hysterese); die zwei Bestätigungen
-  fangen einzelne GPS-Ausreißer im Stand ab. Sie ist niedriger als zuvor
+  GPS-Messwerte mindestens 0,8 m/s (2,9 km/h) zeigen, oder schon ein einzelner
+  Wert mindestens 1,5 m/s (5,4 km/h; `_gpsResumeFastSpeedMs`, schneller Weg
+  nach dem Anfahren, weil bei `distanceFilter: 3` jede Bestätigung 3 m dauert).
+  Die Schwelle liegt bewusst über der Pausenschwelle (Hysterese); die zwei
+  Bestätigungen fangen einzelne GPS-Ausreißer im Stand ab. Sie ist niedriger als zuvor
   (8 km/h), damit auch Fußgänger zuverlässig wieder einsteigen.
 
 **Nebenwirkungen:** Ein GPS-Verlust (Tunnel) führt nach ca. 13 s zu einer
@@ -2879,7 +2895,8 @@ dient. Liefert ein Gerät `altitude` bereits als NN-Höhe, ergibt sich ca. 0.
 Abfrage höchstens alle 5 min (bis zum ersten Erfolg alle 20 s). Korrekturen
 über ±110 m werden verworfen. Unter Android < 14 gibt es keine Korrektur.
 
-**Stufe 2 - manueller Versatz:** Kompass-Seite, Symbol "Höhe kalibrieren": bekannte
+**Stufe 2 - manueller Versatz:** Start-Seite, Antippen der Höhen-Kachel (ursprünglich
+Symbol "Höhe kalibrieren" auf der Kompass-Seite, seit Abschnitt 61 hier): bekannte
 Höhe eingeben, der Versatz zur angezeigten Höhe wird in `AppPreferences`
 (`altitudeManualOffsetMeters`) gespeichert und nur auf den Endwert (Anzeige und
 Trackpunkte) addiert. Zurücksetzen im Dialog oder unter Einstellungen →
@@ -2896,42 +2913,52 @@ Versatz auch in Release-Builds.
 `lib/ui/compass_page.dart`, `lib/ui/settings_page.dart`,
 `native_android/.../OnTourApplication.kt`.
 
-## 55. Höhenkorrektur: NN-Umrechnung (Android 14+) und manuelle Kalibrierung
+## 55. Höhenfilter: unzuverlässige GPS-Höhen werden nicht verwendet
 
-**Problem:** Die angezeigte Höhe lag bei mehreren Testern deutlich daneben
-(z. B. in Linsburg gut 20 m zu hoch). GPS misst über dem WGS84-Ellipsoid, nicht
-über NN; in Norddeutschland liegt das Geoid ca. 45-47 m darüber. Je nach Gerät
-liefert `Position.altitude` Ellipsoid- oder NN-Höhe. Zusätzlich übernahm der
-Barometer (Abschnitt 44) die erste GPS-Höhe als festen Referenzpunkt, ein
-Anfangsfehler blieb also dauerhaft erhalten. Die genaue Ursache ist noch nicht
-bestätigt - das Diagnose-Protokoll (siehe unten) soll das klären.
+(Dieser Abschnitt war früher irrtümlich ein Duplikat von Abschnitt 54 und
+fehlte inhaltlich; die Code-Kommentare "README Abschnitt 55" meinen ihn.)
 
-**Stufe 1 - automatische NN-Korrektur (`services/altitude_correction.dart`):**
-Neuer MethodChannel `ontour/altitude` (Methode `mslAltitude`, registriert in
-`OnTourApplication`). Er liest den letzten GPS-Fix (`getLastKnownLocation`) und
-liefert `Location.getAltitude()` (derselbe Wert wie `Position.altitude`) sowie
-`getMslAltitudeMeters()` (ab Android 14). Die Differenz ist die Korrektur; sie
-wird auf die GPS-Höhe addiert, bevor sie als Barometer-Referenz oder Trackpunkt
-dient. Liefert ein Gerät `altitude` bereits als NN-Höhe, ergibt sich ca. 0.
-Abfrage höchstens alle 5 min (bis zum ersten Erfolg alle 20 s). Korrekturen
-über ±110 m werden verworfen. Unter Android < 14 gibt es keine Korrektur.
+**Problem:** GPS-Höhen sind drinnen und kurz nach dem Start oft um Dutzende
+Meter falsch (Abschnitt 10, 54). Weil der Barometer seinen Referenzpunkt aus der
+GPS-Höhe nimmt (Abschnitt 44), prägte ein schlechter Anfangswert die gesamte
+Höhe, und falsche Höhen landeten im Track und im Höhenprofil.
 
-**Stufe 2 - manueller Versatz:** Kompass-Seite, Symbol "Höhe kalibrieren": bekannte
-Höhe eingeben, der Versatz zur angezeigten Höhe wird in `AppPreferences`
-(`altitudeManualOffsetMeters`) gespeichert und nur auf den Endwert (Anzeige und
-Trackpunkte) addiert. Zurücksetzen im Dialog oder unter Einstellungen →
-Erweitert. Am besten einige Minuten nach dem Start kalibrieren, weil der
-Barometer seinen Versatz zu GPS erst langsam (120 s) findet.
+**Barometer-Referenz (`BarometerAltitudeService.calibrate`):**
+- GPS-Höhen mit schlechterer Genauigkeit als 25 m (`_maxUsableAccuracyMeters`)
+  werden für die Referenz ignoriert. Die Position wird trotzdem durchgereicht.
+- Liefert das System keine Höhengenauigkeit (fehlend, nicht endlich oder 0, bei
+  Android häufig), gelten 10 m als angenommener Wert (`_unknownAccuracyMeters`).
+- Jede Messung bekommt das Gewicht 1/σ² (σ = Genauigkeit, mindestens 3 m, damit
+  zu optimistische Angaben keine extremen Gewichte erzeugen).
+- Die erste brauchbare Messung legt den festen Referenzpunkt fest. Danach wird
+  der Versatz Barometer-zu-GPS mit dem größeren von zwei Faktoren nachgeführt:
+  anfangs ein gewichteter laufender Mittelwert (`weight / (Summe + weight)`),
+  später der Tiefpass mit 120 s Zeitkonstante. Beide sind mit der Güte der
+  Messung gewichtet: Eine Messung mit 4 m Genauigkeit zieht den Versatz
+  deutlich stärker als eine mit 20 m.
 
-**Diagnose:** In Nicht-Release-Builds schreibt `refreshIfDue` Android-Höhe,
-MSL-Höhe, Korrektur, `Position.altitude`, angezeigte Höhe und manuellen Versatz
-ins Diagnose-Protokoll (Abschnitt 34). Der Kalibrierdialog zeigt Korrektur und
-Versatz auch in Release-Builds.
+**Track-Aufzeichnung (`TrackRecordingService._onPosition`):** Die Höhe eines
+Trackpunkts wird erst gesetzt, wenn sie genau genug ist. Positionsdaten sind
+davon nicht betroffen.
+- Mit Barometer: erst ab der ersten gegen brauchbares GPS kalibrierten
+  Barometer-Höhe. Frühere Punkte haben keine Höhe (`altitudeMeters` = null).
+- Ohne Barometer (`_barometerUnavailable`): die GPS-Höhe nur, wenn die
+  Höhengenauigkeit höchstens 25 m beträgt (0 oder keine Angabe wird
+  akzeptiert).
 
-**Betroffene/neue Dateien:** `lib/services/altitude_correction.dart` (NEU),
-`lib/services/app_preferences.dart`, `lib/services/track_recording_service.dart`,
-`lib/ui/compass_page.dart`, `lib/ui/settings_page.dart`,
-`native_android/.../OnTourApplication.kt`.
+**Start-Seite (`LiveDataService`):** Dieselbe 25-m-Regel gilt für die Höhen-Kachel
+ohne Barometer (Abschnitt 56).
+
+**Profil-Diagramme (`TrackProfileCalculator`):** Als Bezug für "Höhenänderung
+seit Start" dient die erste vorhandene Höhe des Tracks. Punkte ohne Höhe haben
+dort keinen Anstieg- und Steigungswert; die Diagramme lassen sie aus.
+
+**Folge:** Die ersten Punkte einer Aufzeichnung können ohne Höhe sein, solange
+noch keine gute GPS-Höhe vorlag. Das ist gewollt. Die Schwellen sind Startwerte.
+
+**Betroffene Dateien:** `lib/services/barometer_altitude_service.dart`,
+`lib/services/track_recording_service.dart`, `lib/services/live_data_service.dart`,
+`lib/util/track_profile_calculator.dart`.
 
 ## 56. Start-Seite mit Profilen (Wandern / Segeln / Rad-Moto / Wohnmobil / Eigene)
 
@@ -3567,41 +3594,222 @@ sie sollte sofort starten. Auch nach einem Neustart des Geräts.
 Start-Kacheln wachsen mit dem Text (Mindesthöhe × Systemschrift); Analog-Tacho-Skala nach außen verschoben (Bogen 0.90, Ticks 0.70–0.82); Kartenvorwahl je Profil in AppPreferences (profileMapStyle_*, profileMapOverlay_*) und in Einstellungen → Start wählbar.
 Profilwahl setzt Basiskarte und Overlay direkt (setUserProfile). Die Kachel „Kartenvorwahl“ zeigt nur die Vorwahl und bei aktivem Camping-Overlay den Daten-Update (CampingDataSection(compact: true)).
 
-## 75. Tab „Karte“ statt „Track“, Statuspunkt bei Aufzeichnung
+## 75. Tab "Karte" statt "Track", Statuspunkt bei Aufzeichnung
 
-Der vierte Tab der Navigationsleiste heißt wieder Karte (Symbol Icons.map). Er enthält vor allem die Karte (Suche, Ziel, Ebenen, Legende, Vollbild, Camping-Marker). Die Aufzeichnung ist eine Funktion davon. Intern bleiben TrackPage, _trackTabIndex und TrackRecordingService unverändert, die Dateinamen ebenfalls.
+Der vierte Tab der Navigationsleiste heißt wieder **Karte** (Symbol
+`Icons.map`). Er enthält vor allem die Karte (Ortssuche, Ziel, Ebenen, Legende,
+Vollbild, Camping-Marker); die Aufzeichnung ist eine Funktion davon. In den
+älteren Abschnitten dieser Datei steht dafür noch "Track-Seite" bzw.
+"Track-Tab" - gemeint ist derselbe Tab. Intern bleiben `TrackPage`,
+`_trackTabIndex`, `TrackRecordingService` und die Dateinamen unverändert.
 
-Statuspunkt: Am Tab-Symbol zeigt ein kleiner Punkt den Aufzeichnungszustand:
+**Warum nicht "Track" oder `Icons.route`:** "Track" meint zugleich Tab,
+Aufzeichnung und Liste gespeicherter Tracks. `Icons.route` suggeriert
+Routenführung (Widerspruch zum Hinweis "keine Navigation", Abschnitt 70) und
+steht schon für gespeicherte Tracks (Track-Liste, Segment "Nur Aufzeichnung").
 
-rot: es wird aufgezeichnet
-orange: pausiert (manuell oder automatisch)
-Fehlerfarbe: unterbrochen (siehe interruptionReason, Abschnitt 65)
-kein Punkt: keine Aufzeichnung
+**Statuspunkt:** Am Tab-Symbol zeigt ein kleiner Punkt den Zustand der
+Aufzeichnung:
+- rot: es wird aufgezeichnet
+- orange: pausiert (manuell oder automatisch)
+- Fehlerfarbe des Themes: unterbrochen (`interruptionReason`, Abschnitt 65)
+- kein Punkt: keine Aufzeichnung
 
-Der Punkt steht für den Zustand der Aufzeichnung selbst, nicht für das Blinken des Indikators auf der Start-Seite. Dafür hört HomeShell auf TrackRecordingService.updates, und nur die Navigationsleiste wird neu aufgebaut. AppNavigationItem hat dazu die optionalen Felder badgeColor und badgeLabel (Text für Screenreader).
+Der Punkt blinkt nicht (das tut der Indikator der Start-Seite, Abschnitt 64).
+`HomeShell` hört dafür auf `TrackRecordingService.updates`; nur die
+Navigationsleiste wird neu aufgebaut (`_buildNavigationBar`).
+`AppNavigationItem` hat dazu die optionalen Felder `badgeColor` und
+`badgeLabel` (Zusatztext für Screenreader).
 
-Warum nicht „Track“ oder Icons.route: „Track“ meint Tab, Aufzeichnung und Liste zugleich. Icons.route suggeriert Routenführung und kollidiert mit dem Hinweis „keine Navigation“ (Abschnitt 70). Außerdem steht es schon für gespeicherte Tracks.
+**Meldung der Kartenvorwahl:** "Karte für den Tab "Karte" gesetzt."
 
-## 76. GPX-Export mit Schrittzahl
+**Betroffene Dateien:** `lib/ui/home_shell.dart`, `lib/ui/start_page.dart`,
+`lib/ui/widgets/app_navigation_bar.dart`.
 
-Die Schrittzahl einer Aufzeichnung (Abschnitt 72) wird beim GPX-Export als Erweiterung gespeichert:
+## 76. Korrekturen aus der Durchsicht
 
-xml
-<trk>
-  <name>…</name>
-  <extensions>
-    <steps xmlns="https://github.com/CJBNBG/onTour">12345</steps>
-  </extensions>
-  <trkseg>…</trkseg>
-</trk>
-<extensions> steht laut GPX-Schema vor <trkseg>. Andere Programme ignorieren die unbekannte Angabe.
-Der Import liest die Zahl wieder ein. Fehlt sie (fremde Datei, älterer Export) oder ist sie ungültig, bleibt steps leer.
-Damit stimmt die Aussage der Info-Seite, dass die Schrittzahl mit einer Aufzeichnung exportiert werden kann.
+- **Schrittzahl im GPX-Export:** Die Info-Seite sagt, die Schrittzahl könne mit
+  einer Aufzeichnung exportiert werden - im GPX stand sie aber nicht. Sie wird
+  jetzt als Erweiterung gespeichert und beim Import wieder gelesen:
+  ```xml
+  <trk>
+    <name>...</name>
+    <extensions>
+      <steps xmlns="https://github.com/CJBNBG/onTour">12345</steps>
+    </extensions>
+    <trkseg>...</trkseg>
+  </trk>
+  ```
+  `<extensions>` steht laut GPX-Schema vor `<trkseg>`; andere Programme
+  ignorieren die unbekannte Angabe. Fehlt sie (fremde Datei, älterer Export)
+  oder ist sie ungültig, bleibt `RecordedTrack.steps` leer. Ein erneuter Import
+  überschreibt wie bisher den Track mit gleicher ID (Abschnitt 20).
+- **Camping-Marker in der Track-Detailansicht:** Ist die Einblendung "Camping
+  und Stellplätze" aktiv, zeigt auch `TrackDetailPage` die Marker
+  (`CampingMarkerLayer`). "Als Ziel setzen" speichert das Ziel in
+  `AppPreferences` und meldet das per SnackBar; es erscheint dann auf dem
+  Karten-Tab.
+- **Nordsperre:** Der Karten-Tab startet eingerastet (`_northLocked = true`),
+  die Detailansicht frei drehbar. Der Zustand wird nicht gespeichert (siehe
+  Abschnitt 5, dort war nur der freie Start beschrieben). Nur Kommentare
+  angepasst.
+- **Positionsformat:** Die Position steht auf der Start-Seite (Kachel
+  "Position", Abschnitt 58), nicht auf der Kompass-Seite. Der Titel in den
+  Einstellungen heißt jetzt "Positionsformat (Start-Seite)".
+- **Genauigkeitsstufe (Abschnitt 4/37):** Sie gilt für die Tacho-Seite **und**
+  die Tempo-Kachel der Start-Seite (beide lesen `speedAccuracyMode`) und wirkt
+  beim nächsten Öffnen dieser Seiten. Der Hinweis in Einstellungen -> Erweitert
+  nennt das jetzt.
+- **Camping-Hinweise:** Der Nutzungshinweis des Overlays sagt nicht mehr, die
+  Daten seien "fest in der App" (sie lassen sich in Einstellungen -> Karten
+  aktualisieren, Abschnitt 74). Die Berechtigungserklärung "Internet" auf der
+  Info-Seite nennt den Camping-Download (nur auf Tipp, es werden keine Angaben
+  des Nutzers übertragen).
+- **Abschnitt 55** war ein Duplikat von Abschnitt 54. Er enthält jetzt den
+  bisher fehlenden Inhalt (Höhenfilter, 25-m-Regel), auf den die Code-Kommentare
+  "README Abschnitt 55" verweisen. Die Nummerierung bleibt deshalb unverändert.
+- **Ältere Abschnitte richtiggestellt:** 4 (Geltungsbereich der
+  Genauigkeitsstufe), 5 (Nordsperre), 25 (Position auf der Start-Seite),
+  49 (Wiederanfahr-Schwelle 0,8 m/s und schneller Weg ab 1,5 m/s) und 54
+  (Kalibrierung auf der Start-Seite) tragen einen Nachtrag bzw. sind direkt
+  korrigiert.
+- **Kommentare:** Wiederanfahr-Schwelle der automatischen Pause ist 0,8 m/s
+  (Kommentar sagte 1,0); der GPS-Stream läuft bei AUTOMATISCHER Pause weiter,
+  nur eine manuelle Pause beendet ihn (Abschnitt 49); toter Code `hasPreset` in
+  der Kartenvorwahl-Kachel entfernt.
 
-## 77. Camping-Marker in der Track-Detailansicht
+**Betroffene Dateien:** `lib/util/gpx_converter.dart`,
+`lib/ui/track_detail_page.dart`, `lib/ui/track_page.dart`,
+`lib/ui/settings_page.dart`, `lib/ui/info_page.dart`,
+`lib/ui/widgets/north_lock_button.dart`, `lib/models/route_overlay.dart`,
+`lib/models/position_display_format.dart`, `lib/models/speed_accuracy_mode.dart`,
+`lib/util/coordinate_formatter.dart`, `lib/services/track_recording_service.dart`,
+`lib/ui/start_page.dart`.
 
-Ist die Einblendung „Camping und Stellplätze“ aktiv, zeigt auch TrackDetailPage die Marker (CampingMarkerLayer). „Als Ziel setzen“ speichert das Ziel in AppPreferences und meldet das per SnackBar. Es erscheint dann auf dem Karten-Tab.
+## 77. Satellitenanzahl: Kanal in OnTourApplication (Test auf dem Gerät steht aus)
 
-## 78. Satellitenanzahl: Kanal in OnTourApplication (erst nach dem Gerätetest übernehmen)
+Der EventChannel `ontour/gnss_satellite_count` wird nicht mehr in
+`MainActivity.configureFlutterEngine`, sondern in
+`OnTourApplication.setupGnssChannel` registriert - wie die Schrittzähler-Kanäle
+(Abschnitt 72) und aus demselben Grund (Abschnitt 22): Der Handler hängt am
+`applicationContext` statt an einer Activity, die beim Wischen aus den zuletzt
+verwendeten Apps zerstört wird, während die persistente Engine (Abschnitt 21)
+weiterlebt.
 
-Der EventChannel ontour/gnss_satellite_count wird nicht mehr in MainActivity, sondern in OnTourApplication.setupGnssChannel registriert. Er arbeitet dort mit dem applicationContext und überlebt damit die Zerstörung der Activity (Wischen aus den zuletzt verwendeten Apps), wie auch die Schrittzähler-Kanäle (Abschnitt 72). Fehlt die Standortberechtigung, meldet der Stream einen Fehler, und DeviceStatusService versucht es regelmäßig neu. MainActivity enthält keine GNSS-Logik mehr.
+**Verhalten:** Ein neues Abonnement meldet zuerst ein evtl. noch laufendes ab
+(kein doppelter Callback). Der Callback läuft auf dem Main-Looper. Fehlt die
+Standortberechtigung, meldet der Stream den Fehler `permission`;
+`DeviceStatusService` versucht es dann wie bisher alle 5 Sekunden neu
+(Abschnitt 62). Die Dart-Seite (`SatelliteService`) bleibt unverändert.
+`MainActivity` enthält keine GNSS-Logik mehr (nur noch Engine-Bereitstellung
+und `handleIntent`).
+
+**Beobachtung vorher:** Nach dem Wischen erscheint die Satellitenanzahl kurz
+grau ("-", 15-Sekunden-Frist für veraltete Werte) und kehrt dann zurück - in
+der Praxis unproblematisch; die Änderung ist eher Absicherung als Fehlerkorrektur.
+
+**Prüfen:** App starten (Zahl erscheint), wischen und neu öffnen (Zahl läuft
+weiter), Aufzeichnung starten, wischen, neu öffnen (Aufzeichnung und Zahl
+laufen weiter), optional Standortberechtigung entziehen und wieder erteilen.
+
+**Betroffene Dateien:** `android/.../OnTourApplication.kt`,
+`android/.../MainActivity.kt`. Danach in `satellite_service.dart` den
+Kommentar-Verweis auf `native_android/MainActivity.kt` auf
+`OnTourApplication.kt` ändern.
+
+## 78. Tracks umbenennen
+
+Gespeicherte Tracks lassen sich umbenennen - in der Track-Liste (Bottom Sheet
+"Gespeicherte Tracks" auf dem Karten-Tab) und in der Detailansicht (Stift-Symbol
+in der AppBar, vor "Exportieren" und "Löschen").
+
+**Umsetzung:** `RecordedTrack.copyWith(name:)` liefert eine Kopie mit neuem Namen;
+die `id` (= Startzeit in Millisekunden, zugleich Dateiname) bleibt gleich. Das
+erneute Speichern über `TrackStorageService.save` überschreibt also dieselbe
+JSON-Datei, es entsteht kein Duplikat. Der Dialog
+(`lib/ui/widgets/rename_track_dialog.dart`, `showRenameTrackDialog`) liefert den
+getrimmten Namen, bei Abbruch, leerem oder unverändertem Namen null (dann
+passiert nichts). Der GPX-Export nutzt danach automatisch den neuen Namen
+(Abschnitt 20).
+
+**Verhalten:**
+- Die Detailansicht hält den Track als `_track` und zeigt den neuen Namen sofort.
+- `TrackPage._openTrackDetail` lädt die Liste beim Zurückkehren immer neu (vorher
+  nur nach dem Löschen), damit der neue Name in der Liste steht.
+- In der Liste sind die drei Symbole (Umbenennen, Exportieren, Löschen) mit
+  `VisualDensity.compact` kompakter, damit der Name genug Breite behält.
+- Das Textfeld hat Autofokus (anders als im Dialog "Aufzeichnung beenden": dort
+  sind es drei Schaltflächen, die die Tastatur verdecken konnte; hier nur zwei).
+
+**Anzeige in der Liste:** Unter dem Namen stehen Startzeit, Distanz und
+Aufzeichnungsdauer (`recordedDuration`, ohne manuelle und automatische Pausen;
+bei importierten bzw. wiederhergestellten Tracks Ende minus Start).
+
+**Betroffene/neue Dateien:** `lib/models/recorded_track.dart`,
+`lib/ui/widgets/rename_track_dialog.dart` (NEU), `lib/ui/track_page.dart`,
+`lib/ui/track_detail_page.dart`.
+
+## 79. Hinweis zur Akku-Einstellung vor einer Aufzeichnung
+
+Vor dem Start einer Track-Aufzeichnung prüft onTour, ob der Akku für die App
+auf "Nicht eingeschränkt" steht (Android: von der Akku-Optimierung
+ausgenommen). Ist das nicht der Fall, erscheint ein Hinweisdialog. Die
+Aufzeichnung startet danach in jedem Fall, der Nutzer wird nicht blockiert.
+
+**Hintergrund:** Eine Aufzeichnung kann im Hintergrund eingefroren oder
+beendet werden, wenn Android oder der Gerätehersteller die App
+stromsparend einschränkt (siehe Abschnitt 19, 21, 30). Das ist eine der
+wahrscheinlichsten Ursachen für Lücken im Track, auch trotz
+Foreground-Service. Der Hinweis nennt dem Nutzer die Einstellung, ohne
+dass er die Ursache suchen muss.
+
+**Umsetzung:** Ein MethodChannel `ontour/battery` (registriert in
+`OnTourApplication.setupBatteryChannel`, aus demselben Grund wie die Kanäle
+in Abschnitt 22: unabhängig von einer Activity) bietet zwei Methoden:
+- `isUnrestricted`: `PowerManager.isIgnoringBatteryOptimizations`. Liefert
+  true bei "Nicht eingeschränkt", false bei "Optimiert" und "Eingeschränkt"
+  (beides lässt sich nicht unterscheiden), null, wenn nicht ermittelbar.
+- `openSettings`: öffnet `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`,
+  ersatzweise die App-Info-Seite.
+
+Die Dart-Seite kapselt das in `BatteryService`. Der Dialog
+(`lib/ui/battery_hint_dialog.dart`, `showBatteryHintIfNeeded`) erscheint nur,
+wenn `isUnrestricted` false ergibt und der Hinweis nicht dauerhaft
+ausgeblendet wurde. Bei null (nicht ermittelbar) erscheint kein Hinweis.
+Aufgerufen wird er in `TrackPage._handleStart`.
+
+**Verhalten:**
+- Schaltflächen "Später" (Hinweis erscheint beim nächsten Start wieder) und
+  "Einstellungen öffnen".
+- Das Häkchen "Nicht mehr anzeigen" wird in `AppPreferences`
+  (`batteryHintDismissed`) gespeichert.
+- Einstellungen → Erweitert → "Akku-Einstellung" zeigt den aktuellen Zustand,
+  öffnet die Systemeinstellung und schaltet den Hinweis wieder ein
+  ("Hinweis wieder anzeigen", nur sichtbar, wenn er ausgeblendet wurde).
+
+**Herstellerunabhängiger Text:** Viele Hersteller haben zusätzlich eigene
+Stromspar-Funktionen (z. B. "Schlafende Apps", "Autostart",
+"App-Optimierung"), die sich für Apps nicht abfragen lassen. Der Dialog
+nennt sie deshalb allgemein und ohne Menüpfade, da sich Namen und Pfade je
+Hersteller und Android-Version unterscheiden. Eine Erkennung über
+`Build.MANUFACTURER` mit gezielten Texten wäre möglich, wurde aber bewusst
+nicht umgesetzt (Pflegeaufwand).
+
+**Einschränkung:** `isUnrestricted` bildet nur die Standard-Android-Ausnahme
+ab. Ein "true" garantiert nicht, dass ein Hersteller-Stromsparmodus die App
+in Ruhe lässt.
+
+**Play Store:** Weder die Abfrage noch das Öffnen der Einstellungsliste
+braucht eine Berechtigung im Manifest. Die Berechtigung
+`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (direkter Dialog) wird bewusst NICHT
+verwendet, da Google Play sie nur für bestimmte App-Kategorien zulässt.
+
+**Prüfen:** Akku auf "Optimiert" stellen, Aufzeichnung starten (Dialog
+erscheint, "Einstellungen öffnen" führt zur Akku-Einstellung). Auf "Nicht
+eingeschränkt" stellen (kein Dialog). "Nicht mehr anzeigen" setzen (kein
+Dialog), dann in Einstellungen → Erweitert wieder einschalten.
+
+**Betroffene/neue Dateien:** `android/.../OnTourApplication.kt`,
+`lib/services/battery_service.dart` (NEU), `lib/ui/battery_hint_dialog.dart`
+(NEU), `lib/services/app_preferences.dart`, `lib/ui/track_page.dart`,
+`lib/ui/settings_page.dart`, `lib/ui/info_page.dart`.

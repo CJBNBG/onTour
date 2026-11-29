@@ -92,6 +92,14 @@ class _InfoPageState extends State<InfoPage> {
           'Camping-Daten wird nur eine Datei heruntergeladen, es werden keine '
           'Angaben von dir übertragen.',
     ),
+    _PermissionInfo(
+      'Akku-Einstellung',
+      'Damit eine Aufzeichnung auch bei ausgeschaltetem Display zuverlässig '
+          'weiterläuft, sollte der Akku für onTour auf „Nicht eingeschränkt“ stehen. '
+          'Das ist keine Erlaubnis, die onTour anfordert, sondern eine Einstellung '
+          'deines Geräts. onTour weist vor einer Aufzeichnung darauf hin, wenn sie '
+          'anders steht, und kann die Einstellung nicht selbst ändern.',
+    ),
   ];
 
   /// Link zur Play-Store-Entwicklerseite (Liste aller Apps des Autors) -

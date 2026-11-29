@@ -56,6 +56,13 @@ class AppPreferences extends ChangeNotifier {
   static const _profileMapStyleKeyPrefix = 'profileMapStyle_';
   static const _profileMapOverlayKeyPrefix = 'profileMapOverlay_';
 
+  /// für die uneingeschränkte Akkunutzung durch die App
+  static const _batteryHintDismissedKey = 'batteryHintDismissed';
+  bool _batteryHintDismissed = false;
+
+  /// true, wenn der Nutzer den Akku-Hinweis dauerhaft ausgeblendet hat.
+  bool get batteryHintDismissed => _batteryHintDismissed;
+
   final Map<UserProfile, MapStyle> _profileMapStyles = {};
   final Map<UserProfile, RouteOverlay> _profileMapOverlays = {};
 
@@ -350,7 +357,16 @@ class AppPreferences extends ChangeNotifier {
     if (storedCampingUpdate != null) {
       _campingLastUpdateAt = DateTime.tryParse(storedCampingUpdate);
     }
+
+    _batteryHintDismissed = prefs.getBool(_batteryHintDismissedKey) ?? false;
     notifyListeners();
+  }
+
+  Future<void> setBatteryHintDismissed(bool value) async {
+    _batteryHintDismissed = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_batteryHintDismissedKey, value);
   }
 
   /// Setzt den manuellen Höhenversatz (0 = zurücksetzen).
