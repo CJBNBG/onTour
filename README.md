@@ -3813,3 +3813,27 @@ Dialog), dann in Einstellungen → Erweitert wieder einschalten.
 `lib/services/battery_service.dart` (NEU), `lib/ui/battery_hint_dialog.dart`
 (NEU), `lib/services/app_preferences.dart`, `lib/ui/track_page.dart`,
 `lib/ui/settings_page.dart`, `lib/ui/info_page.dart`.
+
+## 80: Play-Store-Update-Prüfung (in_app_update 5.0.0)
+
+## Dateien
+- `lib/services/app_update_service.dart` (NEU)
+- `lib/ui/home_shell.dart` (ERSETZT die bisherige Datei, nur die Update-Teile sind neu)
+
+## pubspec.yaml
+```yaml
+dependencies:
+  in_app_update: ^5.0.0   # verlangt Flutter 3.44 / Dart 3.12 oder neuer
+```
+Danach `flutter pub get`.
+
+## Verhalten
+- Prüfung einmal pro Prozess, nach dem Navigationshinweis, nur wenn keine Aufzeichnung läuft/pausiert ist.
+- Zusätzlich bei `resumed`, falls der Start in eine Aufzeichnung fiel.
+- Flexibles Update: Google-Dialog, Download im Hintergrund, dann Hinweis mit "Neu starten".
+- "Neu starten" installiert nur, wenn keine Aufzeichnung läuft.
+- `AppUpdateService.minStalenessDays` (Standard 0) verzögert das Angebot um N Tage.
+
+## Testen
+Nur über den Play Store (interner Test): Version A installieren, B mit höherem versionCode
+hochladen, A öffnen. `flutter run` liefert nur einen verschluckten Fehler im Diagnose-Log.

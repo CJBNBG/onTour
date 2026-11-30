@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../services/app_preferences.dart';
+import '../services/app_update_service.dart';
 import '../services/pressure_trend_service.dart';
 import '../services/step_counter_service.dart';
 import '../services/track_recording_service.dart';
@@ -107,6 +108,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   /// über alle Seiten hinweg.
   final StepCounterService _stepCounterService = StepCounterService();
 
+  /// NEU: Prüfung auf ein Update im Play Store (flexibles In-App-Update).
+  /// Wird nur angestoßen, solange keine Track-Aufzeichnung läuft, da die
+  /// Installation den App-Prozess beendet.
+  final AppUpdateService _appUpdateService = AppUpdateService();
+  bool _updateHintShown = false;
+
   static const _titles = ['Start', 'Tacho', 'Kompass', 'Karte', 'Einstellungen'];
 
   /// Siehe Klassenkommentar (Abschnitt 23) - Methodenname auf nativer
@@ -129,7 +136,48 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     // NEU (README Abschnitt 70): Hinweis "keine Navigation" - erscheint nach
     // dem ersten Aufbau der Oberfläche bei jedem Start, bis er bestätigt
     // wurde.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showNavigationNoticeIfNeeded());
+    _appUpdateService.addListener(_onUpdateChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _showNavigationNoticeIfNeeded();
+      _maybeCheckForUpdate();
+    });
+  }
+
+  /// Stößt die Update-Prüfung an - nur ohne laufende oder pausierte
+  /// Aufzeichnung. AppUpdateService selbst prüft höchstens einmal pro Prozess.
+  void _maybeCheckForUpdate() {
+    if (!mounted) return;
+    if (_trackRecordingService.state != RecordingState.idle) return;
+    unawaited(_appUpdateService.checkForUpdate());
+  }
+
+  /// Zeigt nach dem Download einmal einen Hinweis mit "Neu starten".
+  void _onUpdateChanged() {
+    if (!mounted || _updateHintShown) return;
+    if (_appUpdateService.state != AppUpdateState.downloaded) return;
+    _updateHintShown = true;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(days: 1),
+        content: const Text('Ein Update wurde heruntergeladen.'),
+        action: SnackBarAction(
+          label: 'Neu starten',
+          onPressed: () {
+            // Die Installation beendet die App - nie mitten in einer
+            // Aufzeichnung.
+            if (_trackRecordingService.state != RecordingState.idle) {
+              messenger.showSnackBar(
+                const SnackBar(content: Text('Bitte zuerst die Aufzeichnung beenden.')),
+              );
+              _updateHintShown = false; // Hinweis später erneut anbieten
+              return;
+            }
+            unawaited(_appUpdateService.installDownloadedUpdate());
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _showNavigationNoticeIfNeeded() async {
@@ -172,6 +220,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     unawaited(_trackRecordingService.dispose());
     unawaited(_pressureTrendService.dispose());
     unawaited(_stepCounterService.dispose());
+    _appUpdateService.removeListener(_onUpdateChanged);
+    _appUpdateService.dispose();
     _deviceStatus.dispose();
     _trackFullscreen.dispose();
     super.dispose();

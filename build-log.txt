@@ -1,12 +1,11 @@
-[29.11.2026 19:17:16,72] Build gestartet in C:\EigeneProgramme\flutter\ontour\
-[29.11.2026 19:17:16,80] Version 1.0.0, Build 41, Ziel onTour-1.0.0-41.aab
-[29.11.2026 19:17:16,80] gen-l10n uebersprungen (keine l10n.yaml)
-[29.11.2026 19:17:16,80] START: Projekt bereinigen (flutter clean)
-[29.11.2026 19:17:20,02] START: Paket-Cache reparieren (flutter pub cache repair)
-[29.11.2026 19:17:34,70] START: Pakete holen (flutter pub get)
-[29.11.2026 19:17:36,90] START: Pakete aktualisieren (flutter pub upgrade)
-[29.11.2026 19:17:40,92] START: Gradle bereinigen (gradlew clean)
-[29.11.2026 19:17:59,50] START: Gradle-Abhaengigkeiten neu laden (gradlew dependencies --refresh-dependencies)
-[29.11.2026 19:18:40,03] START: Gradle mit Configuration Cache (gradlew --configuration-cache)
-[29.11.2026 19:18:47,27] START: App Bundle bauen (flutter build appbundle --release)
-[29.11.2026 19:20:19,01] BUILD ERFOLGREICH: C:\EigeneProgramme\flutter\ontour\build\app\outputs\bundle\release\onTour-1.0.0-41.aab
+[30.11.2026 13:08:08,53] Build gestartet in C:\EigeneProgramme\flutter\ontour\
+[30.11.2026 13:08:08,60] Version 1.0.0, Build 44, Ziel onTour-1.0.0-44.aab
+[30.11.2026 13:08:08,60] gen-l10n uebersprungen (keine l10n.yaml)
+[30.11.2026 13:08:08,60] START: Projekt bereinigen (flutter clean)
+[30.11.2026 13:08:11,91] START: Pakete holen (flutter pub get)
+[30.11.2026 13:08:14,00] START: Pakete aktualisieren (flutter pub upgrade)
+[30.11.2026 13:08:17,02] START: Gradle bereinigen (gradlew clean)
+[30.11.2026 13:08:29,42] START: Gradle-Abhaengigkeiten neu laden (gradlew dependencies --refresh-dependencies)
+[30.11.2026 13:09:12,52] START: Gradle mit Configuration Cache (gradlew --configuration-cache)
+[30.11.2026 13:09:23,40] START: App Bundle bauen (flutter build appbundle --release)
+[30.11.2026 13:11:04,66] BUILD ERFOLGREICH: C:\EigeneProgramme\flutter\ontour\build\app\outputs\bundle\release\onTour-1.0.0-44.aab

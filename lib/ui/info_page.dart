@@ -289,24 +289,18 @@ class _InfoPageState extends State<InfoPage> {
             ),
             if (_playStoreDeveloperUrl.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: _openPlayStoreDeveloperPage,
-                  icon: const Icon(Icons.storefront_outlined),
-                  label: AutoHyphenatingText('Meine Apps im Play Store'),
-                ),
+              ElevatedButton.icon(
+                onPressed: _openPlayStoreDeveloperPage,
+                icon: const Icon(Icons.storefront_outlined),
+                label: AutoHyphenatingText('Meine Apps im Play Store'),
               ),
             ],
             if (_privacyPolicyUrl.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: () => openExternalLink(_privacyPolicyUrl),
-                  icon: const Icon(Icons.privacy_tip_outlined),
-                  label: AutoHyphenatingText('Datenschutzerklärung'),
-                ),
+              ElevatedButton.icon(
+                onPressed: () => openExternalLink(_privacyPolicyUrl),
+                icon: const Icon(Icons.privacy_tip_outlined),
+                label: AutoHyphenatingText('Datenschutzerklärung'),
               ),
             ],
             const SizedBox(height: 24),
