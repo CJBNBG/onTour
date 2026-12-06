@@ -11,6 +11,7 @@ import '../models/speed_unit.dart';
 import '../services/app_preferences.dart';
 import '../services/device_status_service.dart';
 import '../services/speed_service.dart';
+import '../util/app_tooltips.dart';
 import '../util/speed_formatter.dart';
 import 'widgets/accuracy_badge.dart';
 import 'widgets/accuracy_text_style.dart';
@@ -335,7 +336,7 @@ class _SpeedPageState extends State<SpeedPage> {
           bottom: 0,
           child: FloatingActionButton.small(
             heroTag: null,
-            tooltip: 'Einheit und Skala',
+            tooltip: AppTooltips.unitAndScale,
             // App-Farbe (Teal, aus dem colorSchemeSeed des Themes) statt der
             // Standardfarbe primaryContainer.
             backgroundColor: Theme.of(context).colorScheme.primary,

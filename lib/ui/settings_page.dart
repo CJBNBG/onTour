@@ -2,6 +2,7 @@ import 'package:auto_hyphenating_text/auto_hyphenating_text.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/journey_leg_color_mode.dart';
 import '../models/map_style.dart';
 import '../models/position_display_format.dart';
 import '../models/route_overlay.dart';
@@ -14,7 +15,9 @@ import '../models/step_count_mode.dart';
 import '../models/user_profile.dart';
 import '../services/app_preferences.dart';
 import '../services/battery_service.dart';
+import '../util/app_tooltips.dart';
 import '../util/external_link.dart';
+import 'widgets/profile_color_dialog.dart';
 import 'widgets/stacked_segment_label.dart';
 import 'widgets/camping_data_section.dart';
 
@@ -158,6 +161,8 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
         ],
         const SizedBox(height: 32),
         _buildPositionDisplayFormatSection(context),
+        const SizedBox(height: 32),
+        _buildJourneySettingsSection(context),
       ],
     );
   }
@@ -326,7 +331,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      tooltip: 'Entfernen',
+                      tooltip: AppTooltips.removeTile,
                       icon: const Icon(Icons.remove_circle_outline),
                       // Mindestens eine Anzeige bleibt stehen.
                       onPressed: slots.length > 1
@@ -529,6 +534,89 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
                 ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pickProfileColor(UserProfile profile) async {
+    final result = await showProfileColorDialog(
+      context,
+      profile: profile,
+      current: widget.preferences.profileColor(profile).toARGB32(),
+      customized: widget.preferences.isProfileColorCustomized(profile),
+    );
+    if (result == null) return;
+    await widget.preferences.setProfileColor(profile, result.colorValue);
+  }
+
+  /// NEU: Einstellungen für mehrteilige Aufzeichnungen (Touren, Törns, Reisen):
+  /// Einfärbung der Etappen auf der Karte und Anzeige der Etappen in der
+  /// Track-Liste. Normales Text in den Segmenten, siehe README Abschnitt 13.
+  Widget _buildJourneySettingsSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final prefs = widget.preferences;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AutoHyphenatingText('Touren', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        AutoHyphenatingText('Farbe der Etappen auf der Karte', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<JourneyLegColorMode>(
+            segments: const [
+              ButtonSegment(
+                value: JourneyLegColorMode.perLeg,
+                label: StackedSegmentLabel(icon: Icons.palette, text: 'Je Etappe'),
+              ),
+              ButtonSegment(
+                value: JourneyLegColorMode.perProfile,
+                label: StackedSegmentLabel(icon: Icons.person, text: 'Je Profil'),
+              ),
+            ],
+            showSelectedIcon: false,
+            selected: {prefs.journeyLegColorMode},
+            onSelectionChanged: (selection) => prefs.setJourneyLegColorMode(selection.first),
+          ),
+        ),
+        const SizedBox(height: 8),
+        AutoHyphenatingText(prefs.journeyLegColorMode.description, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 16),
+        AutoHyphenatingText('Profilfarben', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 4),
+        AutoHyphenatingText(
+          'Gelten für die Einfärbung "Je Profil" und die Anzeige des Profils '
+          'in den Details einer Tour. Antippen ändert die Farbe.',
+          style: theme.textTheme.bodySmall,
+        ),
+        for (final p in UserProfile.values)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(p.icon),
+            title: Text(p.shortLabel),
+            trailing: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: prefs.profileColor(p),
+                shape: BoxShape.circle,
+                border: Border.all(color: theme.colorScheme.outline),
+              ),
+            ),
+            onTap: () => _pickProfileColor(p),
+          ),
+        const SizedBox(height: 8),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Etappen in der Track-Liste zeigen'),
+          subtitle: const Text(
+            'Mit Kettensymbol. Ausgeblendete Etappen bleiben in ihrer '
+            'Tour erhalten.',
+          ),
+          value: prefs.showJourneyLegsInTrackList,
+          onChanged: prefs.setShowJourneyLegsInTrackList,
         ),
       ],
     );

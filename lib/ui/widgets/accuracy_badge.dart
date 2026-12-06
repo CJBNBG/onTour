@@ -19,7 +19,7 @@ class AccuracyBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: mode.description,
+      message: 'GPS-Genauigkeit: ${mode.label}',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(

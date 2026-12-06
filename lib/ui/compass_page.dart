@@ -15,6 +15,7 @@ import '../services/app_preferences.dart';
 import '../services/barometer_altitude_service.dart';
 import '../services/compass_service.dart';
 import '../services/pressure_trend_service.dart';
+import '../util/app_tooltips.dart';
 import 'compass_calibration_page.dart';
 import 'widgets/accuracy_badge.dart';
 import 'widgets/compass_dial.dart';
@@ -338,7 +339,7 @@ class _CompassPageState extends State<CompassPage> {
               // Höhenkalibrierung liegt seit README Abschnitt 61 in der
               // Höhen-Kachel der Start-Seite.)
               IconButton(
-                tooltip: 'Kompass kalibrieren',
+                tooltip: AppTooltips.compassCalibrate,
                 icon: const Icon(Icons.threesixty),
                 iconSize: 20,
                 padding: EdgeInsets.zero,
@@ -358,7 +359,7 @@ class _CompassPageState extends State<CompassPage> {
   /// Magnetfeld - öffnet die geführte Kalibrierung ([_openCalibration]).
   Widget _buildDisturbanceChip(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
+    final chip = Material(
       color: scheme.errorContainer,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
@@ -391,6 +392,7 @@ class _CompassPageState extends State<CompassPage> {
         ),
       ),
     );
+    return Tooltip(message: AppTooltips.compassCalibrate, child: chip);
   }
 
   /// NEU (README Abschnitt 48): Öffnet die geführte Kalibrierung (ersetzt

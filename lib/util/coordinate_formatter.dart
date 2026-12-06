@@ -52,11 +52,9 @@ class CoordinateFormatter {
   /// [formatPosition] ist für neue Verwendungen i. d. R. die bequemere
   /// Wahl, da sie automatisch das passende Format für alle vier Optionen
   /// liefert.
-  static String formatLatitude(double latitude) =>
-      _formatDms(latitude, positiveSuffix: 'N', negativeSuffix: 'S');
+  static String formatLatitude(double latitude) => _formatDms(latitude, positiveSuffix: 'N', negativeSuffix: 'S');
 
-  static String formatLongitude(double longitude) =>
-      _formatDms(longitude, positiveSuffix: 'O', negativeSuffix: 'W');
+  static String formatLongitude(double longitude) => _formatDms(longitude, positiveSuffix: 'O', negativeSuffix: 'W');
 
   static String _formatDms(
     double value, {
@@ -69,7 +67,7 @@ class CoordinateFormatter {
     final minutesTotal = (absolute - degrees) * 60;
     final minutes = minutesTotal.floor();
     final seconds = (minutesTotal - minutes) * 60;
-    return "$degrees° $minutes' ${_dmsSecondsFormat.format(seconds)}\" $suffix";
+    return "$degrees°\u202F$minutes'\u202F${_dmsSecondsFormat.format(seconds)}\" $suffix";
   }
 
   // ==== DMM (Grad/Dezimalminuten) ====
@@ -83,7 +81,7 @@ class CoordinateFormatter {
     final absolute = value.abs();
     final degrees = absolute.floor();
     final minutes = (absolute - degrees) * 60;
-    return "$degrees° ${_dmmMinutesFormat.format(minutes)}' $suffix";
+    return "$degrees°\u202F${_dmmMinutesFormat.format(minutes)}'\u202F$suffix";
   }
 
   // ==== DD (Dezimalgrad) ====
@@ -94,7 +92,7 @@ class CoordinateFormatter {
     required String negativeSuffix,
   }) {
     final suffix = value >= 0 ? positiveSuffix : negativeSuffix;
-    return '${_ddDegreesFormat.format(value.abs())}° $suffix';
+    return '${_ddDegreesFormat.format(value.abs())}°\u202F$suffix';
   }
 
   // ==== UTM (Universal Transverse Mercator) ====
@@ -140,20 +138,10 @@ class CoordinateFormatter {
             (15 * e2 * e2 / 256 + 45 * e2 * e2 * e2 / 1024) * math.sin(4 * phi) -
             (35 * e2 * e2 * e2 / 3072) * math.sin(6 * phi));
 
-    final easting = _k0 *
-            n *
-            (aCoeff +
-                (1 - t + c) * math.pow(aCoeff, 3) / 6 +
-                (5 - 18 * t + t * t + 72 * c - 58 * ePrime2) * math.pow(aCoeff, 5) / 120) +
-        500000.0;
+    final easting = _k0 * n * (aCoeff + (1 - t + c) * math.pow(aCoeff, 3) / 6 + (5 - 18 * t + t * t + 72 * c - 58 * ePrime2) * math.pow(aCoeff, 5) / 120) + 500000.0;
 
     var northing = _k0 *
-        (m +
-            n *
-                math.tan(phi) *
-                (math.pow(aCoeff, 2) / 2 +
-                    (5 - t + 9 * c + 4 * c * c) * math.pow(aCoeff, 4) / 24 +
-                    (61 - 58 * t + t * t + 600 * c - 330 * ePrime2) * math.pow(aCoeff, 6) / 720));
+        (m + n * math.tan(phi) * (math.pow(aCoeff, 2) / 2 + (5 - t + 9 * c + 4 * c * c) * math.pow(aCoeff, 4) / 24 + (61 - 58 * t + t * t + 600 * c - 330 * ePrime2) * math.pow(aCoeff, 6) / 720));
 
     if (latitude < 0) {
       // Südhalbkugel: UTM zählt den Hochwert dort ab einem um 10.000 km

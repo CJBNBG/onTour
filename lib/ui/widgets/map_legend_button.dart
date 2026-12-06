@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ontour/models/route_overlay.dart';
 
 import '../../services/app_preferences.dart';
+import '../../util/app_tooltips.dart';
 import '../../util/external_link.dart';
+import 'map_round_button.dart';
 
 /// Runder Kartenüberlagerungs-Button, der die Legende der AKTUELL
 /// angezeigten Karte öffnet (siehe README Abschnitt 53): Hinweise zur
@@ -21,21 +23,10 @@ class MapLegendButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Legende',
-      child: Material(
-        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
-        shape: const CircleBorder(),
-        elevation: 4,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () => _showSheet(context),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Icon(Icons.legend_toggle, color: Theme.of(context).colorScheme.primary),
-          ),
-        ),
-      ),
+    return MapRoundButton(
+      tooltip: AppTooltips.legend,
+      icon: Icons.legend_toggle,
+      onPressed: () => _showSheet(context),
     );
   }
 

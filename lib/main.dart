@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:auto_hyphenating_text/auto_hyphenating_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+// Nur diese eine Klasse: GlobalMaterialLocalizations liefert jetzt material_ui
+// selbst (sonst doppelt definiert), GlobalCupertinoLocalizations cupertino_ui.
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'services/app_preferences.dart';
@@ -67,6 +71,16 @@ class OnTourApp extends StatelessWidget {
       builder: (context, _) {
         return MaterialApp(
           title: 'onTour',
+          // Die App ist durchgehend deutsch - Texte, die Flutter selbst
+          // liefert ("Zurück", Hinweise der Menüs, Lizenzseite, Textauswahl),
+          // jetzt ebenfalls. Braucht flutter_localizations in der pubspec.yaml.
+          locale: const Locale('de'),
+          supportedLocales: const [Locale('de')],
+          localizationsDelegates: [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           themeMode: preferences.themeMode,
           theme: ThemeData(
             colorSchemeSeed: Colors.teal,

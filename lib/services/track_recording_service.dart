@@ -293,6 +293,24 @@ class TrackRecordingService {
   DateTime? _lastCheckpointSavedAt;
 
   RecordingState _state = RecordingState.idle;
+
+  /// NEU (mehrteilige Aufzeichnung): ID der Journey, zu der die laufende
+  /// Aufzeichnung als Etappe gehört - null bei einer normalen, losgelösten
+  /// Aufzeichnung. Wird beim Start gesetzt, im Checkpoint mitgesichert und
+  /// bei [stop]/[discard] zurückgesetzt (die aufrufende Seite liest sie
+  /// deshalb VOR dem Beenden).
+  String? _journeyId;
+  String? get journeyId => _journeyId;
+
+  /// NEU: Profil (Name eines UserProfile), in dem die laufende Aufzeichnung
+  /// gestartet wurde - landet im gespeicherten Track.
+  String? _profileName;
+
+  /// Journey-ID des zuletzt von [checkForRecoverableCheckpoint] gefundenen
+  /// Checkpoints (null = keine bzw. losgelöste Aufzeichnung).
+  String? _lastRecoveredJourneyId;
+  String? get lastRecoveredJourneyId => _lastRecoveredJourneyId;
+
   DateTime? _startTime;
   double _distanceMeters = 0;
 
@@ -461,7 +479,9 @@ class TrackRecordingService {
   /// die VORHERIGE Aufzeichnung erst vor sehr kurzer Zeit beendet wurde,
   /// wartet diese Methode zunächst [_minRestartGap], bevor der eigentliche
   /// Positions-Stream (re-)gestartet wird (siehe unten).
-  Future<void> start() async {
+  Future<void> start({String? journeyId, String? profileName}) async {
+    _journeyId = journeyId;
+    _profileName = profileName;
     _points.clear();
     _distanceMeters = 0;
     _pausedDuration = Duration.zero;
@@ -487,7 +507,9 @@ class TrackRecordingService {
     // eine fehlende Benachrichtigungs-Berechtigung, siehe unten) diesen
     // Eintrag nie erreicht, wodurch selbst das Diagnose-Protokoll darüber
     // keine Auskunft mehr hätte geben können.
-    unawaited(DiagnosticLogService.instance.log('Aufzeichnung gestartet'));
+    unawaited(DiagnosticLogService.instance.log(
+      journeyId == null ? 'Aufzeichnung gestartet' : 'Aufzeichnung gestartet (Etappe von Journey $journeyId)',
+    ));
     stepCounter?.beginSession();
 
     // NEU (siehe README Abschnitt 38): Wurde die VORHERIGE Aufzeichnung
@@ -894,6 +916,8 @@ class TrackRecordingService {
       final file = await _checkpointFile();
       final json = {
         'startTime': start.toIso8601String(),
+        if (_journeyId != null) 'journeyId': _journeyId,
+        if (_profileName != null) 'profile': _profileName,
         'points': _points.map((p) => p.toJson()).toList(),
       };
       await file.writeAsString(jsonEncode(json));
@@ -944,6 +968,7 @@ class TrackRecordingService {
   /// WICHTIG: Sollte nur aufgerufen werden, solange [state] noch `idle`
   /// ist (vor dem Start einer neuen Aufzeichnung) - siehe TrackPage.
   Future<RecordedTrack?> checkForRecoverableCheckpoint() async {
+    _lastRecoveredJourneyId = null;
     try {
       final file = await _checkpointFile();
       if (!await file.exists()) return null;
@@ -951,6 +976,8 @@ class TrackRecordingService {
       final content = await file.readAsString();
       final json = jsonDecode(content) as Map<String, dynamic>;
       final startTime = DateTime.parse(json['startTime'] as String);
+      final recoveredJourneyId = json['journeyId'] as String?;
+      final recoveredProfile = json['profile'] as String?;
       final points = (json['points'] as List)
           .map((p) => TrackPoint.fromJson(p as Map<String, dynamic>))
           .toList();
@@ -962,6 +989,7 @@ class TrackRecordingService {
         return null;
       }
 
+      _lastRecoveredJourneyId = recoveredJourneyId;
       var distanceMeters = 0.0;
       for (var i = 1; i < points.length; i++) {
         distanceMeters += Geolocator.distanceBetween(
@@ -985,6 +1013,7 @@ class TrackRecordingService {
         points: points,
         distanceMeters: distanceMeters,
         recordedDuration: endTime.difference(startTime),
+        profile: recoveredProfile,
       );
     } catch (_) {
       // Beschädigte/unlesbare Checkpoint-Datei - analog zu
@@ -1167,6 +1196,7 @@ class TrackRecordingService {
     final wasActive = _state != RecordingState.idle;
     final recordedElapsed = elapsed;
     final recordedSteps = stepCounter?.endSession();
+    final recordedProfile = _profileName;
     final start = _startTime;
     _autoPaused = false;
     _manualResumeGraceUntil = null;
@@ -1174,6 +1204,8 @@ class TrackRecordingService {
     // NEU (siehe README Abschnitt 38): Grundlage für die Mindest-
     // Wartezeit in start(), siehe _minRestartGap.
     _lastStoppedAt = DateTime.now();
+    _journeyId = null;
+    _profileName = null;
     _lastInterruptionReason = null;
     _updatesController.add(null);
     unawaited(DiagnosticLogService.instance.log(
@@ -1194,6 +1226,7 @@ class TrackRecordingService {
       distanceMeters: _distanceMeters,
       recordedDuration: recordedElapsed,
       steps: recordedSteps,
+      profile: recordedProfile,
     );
   }
 
@@ -1227,6 +1260,8 @@ class TrackRecordingService {
     _state = RecordingState.idle;
     // NEU (siehe README Abschnitt 38): siehe Kommentar in stop().
     _lastStoppedAt = DateTime.now();
+    _journeyId = null;
+    _profileName = null;
     _lastInterruptionReason = null;
     _updatesController.add(null);
   }

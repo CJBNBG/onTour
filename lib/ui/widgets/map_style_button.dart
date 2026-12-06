@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/map_style.dart';
 import '../../models/route_overlay.dart';
 import '../../services/app_preferences.dart';
+import '../../util/app_tooltips.dart';
+import 'map_round_button.dart';
 
 /// Runder Kartenüberlagerungs-Button zur Wahl der Basiskarte sowie des
 /// Overlays (Aus, Wanderrouten, Radrouten, Seemarken, Camping), siehe
@@ -15,21 +17,10 @@ class MapStyleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Karte wählen',
-      child: Material(
-        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
-        shape: const CircleBorder(),
-        elevation: 4,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () => _showSheet(context),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Icon(Icons.layers, color: Theme.of(context).colorScheme.primary),
-          ),
-        ),
-      ),
+    return MapRoundButton(
+      tooltip: AppTooltips.mapStyle,
+      icon: Icons.layers,
+      onPressed: () => _showSheet(context),
     );
   }
 

@@ -155,6 +155,31 @@ enum UserProfile {
     this.routeOverlay,
   });
 
+  /// Linienfarbe der Etappen dieses Profils auf der Karte (Einstellung
+  /// "Je Profil").
+  Color get legColor => switch (this) {
+        UserProfile.hiker => const Color(0xFF43A047),
+        UserProfile.sailor => const Color(0xFF1E88E5),
+        UserProfile.cyclist => const Color(0xFFFB8C00),
+        UserProfile.camper => const Color(0xFF8E24AA),
+        UserProfile.custom => const Color(0xFF00ACC1),
+      };
+
+  /// Profil zu einem gespeicherten Namen - null bei null/unbekanntem Namen.
+  static UserProfile? fromName(String? name) {
+    if (name == null) return null;
+    for (final p in UserProfile.values) {
+      if (p.name == name) return p;
+    }
+    return null;
+  }
+
+  /// Ob in diesem Profil mehrteilige Aufzeichnungen (Journeys, z. B. ein
+  /// mehrtägiger Törn) gestartet werden können. Derzeit in allen Profilen;
+  /// Datenmodell und Ablauf sind profilneutral, hier ließe sich ein Profil
+  /// bei Bedarf wieder ausnehmen.
+  bool get supportsJourneys => true;
+
   /// Lesbare Beschreibung der Kartenvorwahl für die Kachel auf der
   /// Start-Seite, z. B. "Reit- und Wanderkarte · Wanderrouten".
   String get mapPresetDescription {

@@ -9,25 +9,34 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:flutter/services.dart';
 
+import '../models/journey.dart';
 import '../models/place_result.dart';
 import '../models/recorded_track.dart';
 import '../models/speed_accuracy_mode.dart';
+import '../models/user_profile.dart';
 import '../services/app_preferences.dart';
+import '../services/journey_storage_service.dart';
 import '../services/place_search_service.dart';
 import '../services/track_import_export_service.dart';
 import '../services/track_recording_service.dart';
 import '../services/track_storage_service.dart';
+import '../util/app_tooltips.dart';
+import '../util/gpx_converter.dart';
 import '../util/track_formatter.dart';
 import '../util/track_profile_calculator.dart';
+import 'journey_detail_page.dart';
 import 'track_detail_page.dart';
 import 'widgets/accuracy_badge.dart';
 import 'widgets/map_tile_layers.dart';
 import 'widgets/measurement_pulse_indicator.dart';
 import 'widgets/map_legend_button.dart';
+import 'widgets/map_round_button.dart';
 import 'widgets/map_style_button.dart';
 import 'widgets/north_lock_button.dart';
 import 'widgets/place_search_sheet.dart';
+import 'widgets/import_journey_dialog.dart';
 import 'widgets/rename_track_dialog.dart';
+import 'widgets/start_journey_dialog.dart';
 import 'widgets/track_profile_charts.dart';
 import 'widgets/camping_marker_layer.dart';
 import 'battery_hint_dialog.dart';
@@ -86,6 +95,49 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
   final TrackImportExportService _importExportService = TrackImportExportService();
   final MapController _mapController = MapController();
   final PlaceSearchService _placeSearchService = PlaceSearchService();
+  final JourneyStorageService _journeyStorage = JourneyStorageService();
+
+  /// NEU (mehrteilige Aufzeichnung): die aktive Journey (aus
+  /// AppPreferences.activeJourneyId geladen) - null, wenn keine aktiv ist.
+  Journey? _activeJourney;
+
+  /// Alle Journeys für den Reiter "Mehrteilig" der Liste.
+  List<Journey> _savedJourneys = [];
+
+  /// Track-ID -> Name der Journey, zu der der Track als Etappe gehört.
+  Map<String, String> get _legJourneyNames => {
+        for (final j in _savedJourneys)
+          for (final l in j.legs) l.trackId: j.name,
+      };
+
+  /// Gespeicherte Tracks für die Liste - Etappen mehrteiliger Aufzeichnungen
+  /// je nach Einstellung ausgeblendet (sie bleiben in ihrer Aufzeichnung).
+  List<RecordedTrack> _visibleSavedTracks() {
+    if (widget.preferences.showJourneyLegsInTrackList) return _savedTracks;
+    final legs = _legJourneyNames;
+    return [
+      for (final t in _savedTracks)
+        if (!legs.containsKey(t.id)) t,
+    ];
+  }
+
+  /// Symbol vor einem Track in der Liste: Profil-Symbol (sonst Strecke), bei
+  /// einer Etappe mit kleinem Kettensymbol.
+  Widget _trackLeading(BuildContext context, RecordedTrack track, bool isLeg) {
+    final icon = UserProfile.fromName(track.profile)?.icon ?? Icons.route;
+    if (!isLeg) return Icon(icon);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon),
+        Positioned(
+          right: -6,
+          bottom: -6,
+          child: Icon(Icons.link, size: 14, color: Theme.of(context).colorScheme.primary),
+        ),
+      ],
+    );
+  }
 
   /// NEU (README Abschnitt 50): Solange gesetzt und in der Zukunft, führt
   /// die Karte der laufenden Aufzeichnung NICHT automatisch zur eigenen
@@ -156,6 +208,7 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     });
     _initialize();
     _loadSavedTracks();
+    _loadActiveJourney();
     _syncWakelock();
     _checkForRecoverableCheckpoint();
     widget.fullscreen.addListener(_onFullscreenChanged);
@@ -210,6 +263,11 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     if (shouldSave == true) {
       await _storageService.save(recovered);
       await _loadSavedTracks();
+      // War es eine Etappe einer mehrteiligen Aufzeichnung, wieder zuordnen.
+      final recoveredJourneyId = widget.recordingService.lastRecoveredJourneyId;
+      if (recoveredJourneyId != null) {
+        await _updateJourney(recoveredJourneyId, track: recovered);
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Track "${recovered.name}" wiederhergestellt.')),
@@ -268,9 +326,11 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
   Future<void> _loadSavedTracks() async {
     setState(() => _loadingSavedTracks = true);
     final tracks = await _storageService.loadAll();
+    final journeys = await _journeyStorage.loadAll();
     if (!mounted) return;
     setState(() {
       _savedTracks = tracks;
+      _savedJourneys = journeys;
       _loadingSavedTracks = false;
     });
   }
@@ -309,6 +369,23 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     // gelöscht haben.
     if (!mounted) return;
     await _loadSavedTracks();
+    await _loadActiveJourney();
+  }
+
+  /// Öffnet die Detailansicht einer mehrteiligen Aufzeichnung (aus dem
+  /// Reiter "Mehrteilig" der Liste).
+  Future<void> _openJourneyDetail(Journey journey) async {
+    Navigator.of(context).pop(); // Bottom Sheet schliessen
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => JourneyDetailPage(journey: journey, preferences: widget.preferences),
+      ),
+    );
+    // Immer neu laden: Etappen oder die Journey selbst können sich geändert
+    // haben (umbenannt, Etappe entfernt, gelöscht).
+    if (!mounted) return;
+    await _loadSavedTracks();
+    await _loadActiveJourney();
   }
 
   /// Benennt einen gespeicherten Track um (siehe README Abschnitt 78) - wird
@@ -322,16 +399,127 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     final newName = await showRenameTrackDialog(context, track.name);
     if (newName == null || !mounted) return;
     await _storageService.save(track.copyWith(name: newName));
+    await _journeyStorage.renameLegEverywhere(track.id, newName);
     await _loadSavedTracks();
     if (sheetContext.mounted) setModalState(() {});
   }
 
-  Future<void> _handleStart() async {
+  // ==== NEU: Mehrteilige Aufzeichnung (Journey) ====
+
+  /// Lädt die aktive Journey. Gibt es sie nicht (mehr) oder ist sie schon
+  /// abgeschlossen, wird die gemerkte ID verworfen.
+  Future<void> _loadActiveJourney() async {
+    final id = widget.preferences.activeJourneyId;
+    if (id == null) {
+      if (mounted) setState(() => _activeJourney = null);
+      return;
+    }
+    final journey = await _journeyStorage.load(id);
+    if (journey == null || journey.status != JourneyStatus.active) {
+      await widget.preferences.setActiveJourneyId(null);
+      if (mounted) setState(() => _activeJourney = null);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _activeJourney = journey);
+  }
+
+  /// Legt eine neue Journey an, macht sie zur aktiven und startet sofort
+  /// die erste Etappe.
+  Future<void> _handleStartJourney() async {
+    final name = await showStartJourneyDialog(context, Journey.suggestName(DateTime.now()));
+    if (name == null || !mounted) return;
+    final journey = Journey.create(
+      name: name,
+      profile: widget.preferences.userProfile ?? UserProfile.sailor,
+    );
+    await _journeyStorage.save(journey);
+    await widget.preferences.setActiveJourneyId(journey.id);
+    if (!mounted) return;
+    setState(() => _activeJourney = journey);
+    await _handleStart(journeyId: journey.id);
+  }
+
+  /// Ergänzt die Journey um eine Etappe ([track]) und/oder schließt sie ab
+  /// ([finish]). Eine ohne Etappe abgeschlossene Journey wird verworfen.
+  Future<void> _updateJourney(String journeyId, {RecordedTrack? track, bool finish = false}) async {
+    final stored = await _journeyStorage.load(journeyId);
+    if (stored == null) return;
+
+    var journey = stored;
+    if (track != null) journey = journey.withLeg(JourneyLeg.fromTrack(track));
+    if (finish) journey = journey.completed(DateTime.now());
+
+    if (finish && journey.legs.isEmpty) {
+      await _journeyStorage.delete(journey.id);
+    } else {
+      await _journeyStorage.save(journey);
+    }
+
+    final remainsActive = journey.status == JourneyStatus.active;
+    final wasActive = widget.preferences.activeJourneyId == journeyId;
+    if (!remainsActive && wasActive) {
+      await widget.preferences.setActiveJourneyId(null);
+    }
+    if (!mounted) return;
+    setState(() {
+      if (wasActive || _activeJourney?.id == journeyId) {
+        _activeJourney = remainsActive ? journey : null;
+      }
+    });
+    if (finish) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            journey.legs.isEmpty ? 'Tour "${journey.name}" ohne Etappe verworfen.' : 'Tour "${journey.name}" abgeschlossen.',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Beendet die aktive Journey (Menü der Statuskarte) nach Rückfrage.
+  Future<void> _handleEndJourney() async {
+    final journey = _activeJourney;
+    if (journey == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        // Normale Text-Widgets, siehe _handleStop.
+        title: const Text('Tour beenden?'),
+        content: Text(
+          journey.legs.isEmpty
+              ? '"${journey.name}" enthält noch keine Etappe und wird verworfen.'
+              : '"${journey.name}" wird mit ${journey.legs.length} '
+                  '${journey.legs.length == 1 ? 'Etappe' : 'Etappen'} abgeschlossen.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Beenden'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _updateJourney(journey.id, finish: true);
+  }
+
+  /// Startet eine Aufzeichnung - mit [journeyId] als Etappe der Journey,
+  /// sonst als normale, losgelöste Aufzeichnung.
+  Future<void> _handleStart({String? journeyId}) async {
     // Hinweis vor dem Start; die Aufzeichnung startet danach in jedem Fall,
     // der Nutzer wird nicht blockiert.
     await showBatteryHintIfNeeded(context, widget.preferences);
     if (!mounted) return;
-    await widget.recordingService.start();
+    await widget.recordingService.start(
+      journeyId: journeyId,
+      profileName: widget.preferences.userProfile?.name,
+    );
   }
 
   Future<void> _handlePause() async {
@@ -343,10 +531,13 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
   }
 
   Future<void> _handleStop() async {
-    final suggested = TrackFormatter.suggestName(
-      widget.recordingService.startTime ?? DateTime.now(),
-    );
+    // NEU: Gehört die Aufzeichnung als Etappe zu einer Journey? Die ID muss
+    // VOR stop() gelesen werden (der Service setzt sie dabei zurück).
+    final journeyId = widget.recordingService.journeyId;
+    final journey = (journeyId != null && _activeJourney?.id == journeyId) ? _activeJourney : null;
+    final suggested = journey != null ? 'Etappe ${journey.legs.length + 1}' : TrackFormatter.suggestName(widget.recordingService.startTime ?? DateTime.now());
     final controller = TextEditingController(text: suggested);
+    var finishJourney = false;
 
     try {
       final action = await showDialog<_StopDialogAction>(
@@ -366,8 +557,10 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
           // reichte deshalb nicht aus, der Fehler trat weiterhin auf,
           // solange der title noch AutoHyphenatingText verwendete.
           title: const Text('Aufzeichnung beenden'),
-          content: TextField(
+          content: _StopDialogContent(
             controller: controller,
+            showFinishOption: journeyId != null,
+            onFinishChanged: (value) => finishJourney = value,
             // WICHTIG: bewusst KEIN autofocus. Mit autofocus öffnet sich
             // beim Erscheinen des Dialogs sofort die Tastatur, die auf
             // vielen (v. a. kleineren) Bildschirmen die Aktions-Buttons
@@ -423,6 +616,12 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
       if (track != null) {
         await _storageService.save(track);
         await _loadSavedTracks();
+        if (journeyId != null) {
+          await _updateJourney(journeyId, track: track, finish: finishJourney);
+        }
+      } else if (journeyId != null && finishJourney) {
+        // Zu wenige Punkte für eine Etappe, die Journey soll aber enden.
+        await _updateJourney(journeyId, finish: true);
       }
     } finally {
       // Unabhaengig davon, welcher Weg oben genommen wurde (return bei
@@ -448,6 +647,8 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     BuildContext sheetContext,
     StateSetter setModalState,
   ) async {
+    // Ist der Track eine Etappe einer mehrteiligen Aufzeichnung?
+    final journeyName = _legJourneyNames[track.id];
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -459,7 +660,8 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
         // LayoutBuilder-Ansatz kollidiert.
         title: const Text('Track löschen?'),
         content: Text(
-          '"${track.name}" wird endgültig gelöscht.',
+          '"${track.name}" wird endgültig gelöscht.'
+          '${journeyName != null ? ' Sie ist eine Etappe von "$journeyName" und wird auch dort entfernt.' : ''}',
         ),
         actions: [
           // Bewusst normale Text-Widgets statt AutoHyphenatingText - siehe
@@ -479,7 +681,9 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     if (confirmed != true) return;
 
     await _storageService.delete(track.id);
+    await _journeyStorage.removeLegEverywhere(track.id);
     await _loadSavedTracks();
+    await _loadActiveJourney();
     // Aktualisiert die BEREITS GEÖFFNETE Bottom Sheet sofort, damit der
     // gelöschte Track dort unmittelbar verschwindet (siehe
     // _showSavedTracksSheet) - das normale setState in _loadSavedTracks
@@ -493,6 +697,39 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     await _importExportService.exportTrack(track);
   }
 
+  /// Speichert die Etappen einer importierten GPX-Datei als normale Tracks
+  /// und legt die zugehörige (abgeschlossene) Journey an. Stammt die Datei
+  /// aus einem onTour-Export, wird deren ID wiederverwendet - ein erneuter
+  /// Import ersetzt dieselbe Journey. Die gerade aktive Journey wird dabei
+  /// nie überschrieben.
+  Future<Journey> _saveImportedJourney(
+    GpxJourneyImport imported, {
+    required String name,
+    required UserProfile profile,
+  }) async {
+    for (final track in imported.tracks) {
+      await _storageService.save(track);
+    }
+    final first = imported.tracks.first;
+    final last = imported.tracks.last;
+    var id = imported.id ?? first.id;
+    if (id == widget.preferences.activeJourneyId) id = first.id;
+
+    final journey = Journey(
+      id: id,
+      name: name,
+      profile: profile,
+      status: JourneyStatus.completed,
+      startTime: first.startTime,
+      endTime: last.endTime,
+      legs: [
+        for (final t in imported.tracks) JourneyLeg.fromTrack(t).copyWith(colorValue: imported.legColors[t.id]),
+      ],
+    );
+    await _journeyStorage.save(journey);
+    return journey;
+  }
+
   /// Öffnet den Datei-Auswahl-Dialog, importiert die gewählte GPX-Datei
   /// und speichert das Ergebnis direkt (analog zum Speichern nach einer
   /// eigenen Aufzeichnung) - siehe README Abschnitt 20. Zeigt bei
@@ -501,8 +738,46 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
   Future<void> _handleImport() async {
     Navigator.of(context).pop(); // Bottom Sheet schliessen
     try {
-      final track = await _importExportService.pickAndImportTrack();
-      if (track == null) return; // Nutzer hat den Dialog abgebrochen
+      final result = await _importExportService.pickAndImport();
+      if (result == null) return; // Nutzer hat den Dialog abgebrochen
+
+      // Datei mit mehreren Tracks bzw. onTour-Export einer mehrteiligen
+      // Aufzeichnung: als Journey mit Etappen importieren.
+      final importedJourney = result.journey;
+      if (importedJourney != null) {
+        // Name und Profil bestätigt der Nutzer selbst; vorbelegt mit den
+        // Angaben aus einem onTour-Export bzw. dem aktuellen Profil.
+        if (!mounted) return;
+        final choice = await showImportJourneyDialog(
+          context,
+          name: importedJourney.name,
+          legCount: importedJourney.tracks.length,
+          initialProfile: UserProfile.values.firstWhere(
+            (p) => p.name == importedJourney.profileName,
+            orElse: () => widget.preferences.userProfile ?? UserProfile.sailor,
+          ),
+        );
+        if (choice == null || !mounted) return;
+        final journey = await _saveImportedJourney(
+          importedJourney,
+          name: choice.name,
+          profile: choice.profile,
+        );
+        await _loadSavedTracks();
+        if (!mounted) return;
+        final legs = journey.legs.length;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Tour "${journey.name}" mit '
+              '${legs == 1 ? '1 Etappe' : '$legs Etappen'} importiert.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      final track = result.track!;
       await _storageService.save(track);
       await _loadSavedTracks();
       if (!mounted) return;
@@ -1082,24 +1357,11 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
 
   Widget _buildFullscreenButton(BuildContext context) {
     final fullscreen = widget.fullscreen.value;
-    return Tooltip(
-      message: fullscreen ? 'Vollbild beenden' : 'Karte im Vollbild',
-      child: Material(
-        color: fullscreen ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
-        shape: const CircleBorder(),
-        elevation: 4,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () => _setFullscreen(!fullscreen),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Icon(
-              fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
-              color: fullscreen ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.primary,
-            ),
-          ),
-        ),
-      ),
+    return MapRoundButton(
+      tooltip: fullscreen ? AppTooltips.fullscreenExit : AppTooltips.fullscreenEnter,
+      icon: fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+      highlighted: fullscreen,
+      onPressed: () => _setFullscreen(!fullscreen),
     );
   }
 
@@ -1185,21 +1447,10 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
   }
 
   Widget _buildSearchButton(BuildContext context) {
-    return Tooltip(
-      message: 'Ort suchen',
-      child: Material(
-        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
-        shape: const CircleBorder(),
-        elevation: 4,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: _openPlaceSearch,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Icon(Icons.search, color: Theme.of(context).colorScheme.primary),
-          ),
-        ),
-      ),
+    return MapRoundButton(
+      tooltip: AppTooltips.placeSearch,
+      icon: Icons.search,
+      onPressed: _openPlaceSearch,
     );
   }
 
@@ -1228,7 +1479,7 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
           '${bearing.round() % 360}\u00B0';
     }
 
-    return Card(
+    final card = Card(
       elevation: 4,
       margin: EdgeInsets.zero,
       color: theme.colorScheme.surface.withValues(alpha: 0.92),
@@ -1263,7 +1514,7 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
                 ),
               ),
               IconButton(
-                tooltip: 'Ziel entfernen',
+                tooltip: AppTooltips.destinationRemove,
                 icon: const Icon(Icons.close),
                 onPressed: () => widget.preferences.setDestination(null),
               ),
@@ -1272,35 +1523,163 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
         ),
       ),
     );
+    return Tooltip(message: AppTooltips.destinationShow, child: card);
   }
 
   Widget _buildSavedTracksButton(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
-      shape: const CircleBorder(),
-      elevation: 4,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: () => _showSavedTracksSheet(context),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Icon(Icons.list_alt, color: Theme.of(context).colorScheme.primary),
+    return MapRoundButton(
+      tooltip: AppTooltips.savedTracks,
+      icon: Icons.list_alt,
+      onPressed: () => _showSavedTracksSheet(context),
+    );
+  }
+
+  Widget _buildControls(BuildContext context, RecordingState state) {
+    final journey = _activeJourney;
+    if (journey == null) return _buildControlButtons(context, state);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildJourneyCard(context, journey),
+        const SizedBox(height: 8),
+        _buildControlButtons(context, state),
+      ],
+    );
+  }
+
+  /// Start-Buttons im Ruhezustand: normal ein Button; im Profil "Segeln"
+  /// zusätzlich "Mehrteilig"; bei aktiver Journey (in jedem Profil)
+  /// "Etappe starten" und daneben die normale, losgelöste Aufzeichnung
+  /// (z. B. ein Landgang im Profil "Wandern").
+  Widget _buildIdleButtons(BuildContext context) {
+    final journey = _activeJourney;
+    if (journey != null) {
+      return Row(
+        children: [
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: () => _handleStart(journeyId: journey.id),
+              icon: const Icon(Icons.link),
+              label: AutoHyphenatingText('Etappe starten'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _handleStart(),
+              icon: const Icon(Icons.fiber_manual_record),
+              label: AutoHyphenatingText('Einzeltrack'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final supportsJourney = widget.preferences.userProfile?.supportsJourneys ?? false;
+    if (!supportsJourney) {
+      return SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          onPressed: () => _handleStart(),
+          icon: const Icon(Icons.fiber_manual_record),
+          label: AutoHyphenatingText('Aufzeichnung starten'),
+        ),
+      );
+    }
+
+    // Zwei gleich hohe, zweizeilig beschriftete Buttons (Normal und
+    // "Tour starten"). Normales Text statt AutoHyphenatingText,
+    // damit die Umbrüche fest sind und nichts abgeschnitten wird.
+    const buttonSize = Size(0, 56);
+    return Row(
+      children: [
+        Expanded(
+          child: Tooltip(
+            message: AppTooltips.trackStart,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: buttonSize),
+              onPressed: () => _handleStart(),
+              icon: const Icon(Icons.fiber_manual_record),
+              label: const Text('Aufzeichnung\nstarten', textAlign: TextAlign.center, maxLines: 2),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Tooltip(
+            message: AppTooltips.journeyStart,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: buttonSize),
+              onPressed: _handleStartJourney,
+              icon: const Icon(Icons.link),
+              label: const Text('Tour\nstarten', textAlign: TextAlign.center, maxLines: 2),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Statuskarte der aktiven Journey: Symbol des Profils, Name, Etappen und
+  /// Strecke; das Menü beendet sie (nur im Ruhezustand - während einer
+  /// Etappe geschieht das über den Haken im "Beenden"-Dialog).
+  Widget _buildJourneyCard(BuildContext context, Journey journey) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final nautical = journey.profile == UserProfile.sailor;
+    final legs = journey.legs.length;
+    final info = '${legs == 1 ? '1 Etappe' : '$legs Etappen'} · '
+        '${TrackFormatter.formatDistance(journey.totalDistanceMeters, nautical: nautical)}';
+    final idle = widget.recordingService.state == RecordingState.idle;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      color: scheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+        child: Row(
+          children: [
+            Icon(journey.profile.icon, color: scheme.onSecondaryContainer),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    journey.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(color: scheme.onSecondaryContainer),
+                  ),
+                  Text(
+                    info,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSecondaryContainer),
+                  ),
+                ],
+              ),
+            ),
+            PopupMenuButton<String>(
+              tooltip: AppTooltips.journeyEnd,
+              enabled: idle,
+              onSelected: (_) => _handleEndJourney(),
+              itemBuilder: (_) => const [
+                PopupMenuItem<String>(value: 'end', child: Text('Beenden')),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildControls(BuildContext context, RecordingState state) {
+  Widget _buildControlButtons(BuildContext context, RecordingState state) {
     switch (state) {
       case RecordingState.idle:
-        return SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: _handleStart,
-            icon: const Icon(Icons.fiber_manual_record),
-            label: AutoHyphenatingText('Aufzeichnung starten'),
-          ),
-        );
+        return _buildIdleButtons(context);
       case RecordingState.recording:
         return Row(
           children: [
@@ -1379,6 +1758,8 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
   /// Rebuild-Mechanismus bereit, den [_handleDelete] nach dem Löschen
   /// zusätzlich zum normalen `setState` aufruft (siehe dort).
   void _showSavedTracksSheet(BuildContext context) {
+    // true = Reiter "Mehrteilig" - lebt über Neuaufbauten des Sheets hinweg.
+    var showJourneys = false;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1405,19 +1786,39 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Track importieren (GPX)',
+                            tooltip: AppTooltips.importGpx,
                             icon: const Icon(Icons.file_download_outlined),
                             onPressed: _handleImport,
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Expanded(
-                        child: _buildSavedTracksList(
-                          context,
-                          scrollController,
-                          setModalState,
+                      // Reiter nur, wenn es überhaupt mehrteilige
+                      // Aufzeichnungen gibt. Normales Text in den Segmenten
+                      // (siehe README Abschnitt 13).
+                      if (_savedJourneys.isNotEmpty) ...[
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(value: false, label: Text('Tracks')),
+                              ButtonSegment(value: true, label: Text('Touren')),
+                            ],
+                            showSelectedIcon: false,
+                            selected: {showJourneys},
+                            onSelectionChanged: (selection) => setModalState(() => showJourneys = selection.first),
+                          ),
                         ),
+                        const SizedBox(height: 8),
+                      ],
+                      Expanded(
+                        child: (showJourneys && _savedJourneys.isNotEmpty)
+                            ? _buildSavedJourneysList(context, scrollController)
+                            : _buildSavedTracksList(
+                                context,
+                                scrollController,
+                                setModalState,
+                              ),
                       ),
                     ],
                   ),
@@ -1468,21 +1869,45 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
   }
 
   Widget _buildCenterOnPositionButton(BuildContext context) {
-    return Tooltip(
-      message: 'Auf eigene Position zentrieren',
-      child: Material(
-        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
-        shape: const CircleBorder(),
-        elevation: 4,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: _centerOnOwnPosition,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Icon(Icons.gps_fixed, color: Theme.of(context).colorScheme.primary),
+    return MapRoundButton(
+      tooltip: AppTooltips.centerOnPosition,
+      icon: Icons.gps_fixed,
+      onPressed: _centerOnOwnPosition,
+    );
+  }
+
+  /// Liste der mehrteiligen Aufzeichnungen: Profil-Symbol, Name, Zeitraum und
+  /// Gesamtwerte; Antippen öffnet die Detailansicht.
+  Widget _buildSavedJourneysList(BuildContext context, ScrollController scrollController) {
+    return ListView.builder(
+      controller: scrollController,
+      itemCount: _savedJourneys.length,
+      itemBuilder: (context, index) {
+        final journey = _savedJourneys[index];
+        final nautical = journey.profile == UserProfile.sailor;
+        final legs = journey.legs.length;
+        final active = journey.status == JourneyStatus.active;
+        return ListTile(
+          leading: Icon(journey.profile.icon),
+          title: AutoHyphenatingText(journey.name),
+          subtitle: AutoHyphenatingText(
+            '${TrackFormatter.formatDateTime(journey.startTime)} · '
+            '${legs == 1 ? '1 Etappe' : '$legs Etappen'} · '
+            '${TrackFormatter.formatDistance(journey.totalDistanceMeters, nautical: nautical)} · '
+            '${TrackFormatter.formatDuration(journey.totalDuration)}',
           ),
-        ),
-      ),
+          trailing: active
+              ? Text(
+                  'aktiv',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                )
+              : null,
+          onTap: () => _openJourneyDetail(journey),
+        );
+      },
     );
   }
 
@@ -1494,7 +1919,8 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     if (_loadingSavedTracks) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_savedTracks.isEmpty) {
+    final tracks = _visibleSavedTracks();
+    if (tracks.isEmpty) {
       return Center(
         child: AutoHyphenatingText(
           'Noch keine Tracks gespeichert.',
@@ -1504,16 +1930,18 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     }
     return ListView.builder(
       controller: scrollController,
-      itemCount: _savedTracks.length,
+      itemCount: tracks.length,
       itemBuilder: (context, index) {
-        final track = _savedTracks[index];
+        final track = tracks[index];
+        final legOf = _legJourneyNames[track.id];
         return ListTile(
-          leading: const Icon(Icons.route),
+          leading: _trackLeading(context, track, legOf != null),
           title: AutoHyphenatingText(track.name),
           subtitle: AutoHyphenatingText(
             '${TrackFormatter.formatDateTime(track.startTime)} · '
             '${TrackFormatter.formatDistance(track.distanceMeters, nautical: widget.preferences.nauticalTrackUnits)} · '
-            '${TrackFormatter.formatDuration(track.recordedDuration)}',
+            '${TrackFormatter.formatDuration(track.recordedDuration)}'
+            '${legOf != null ? ' · Etappe von $legOf' : ''}',
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1521,19 +1949,19 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
               // Kompakte Symbole: drei Aktionen sollen dem Namen nicht zu
               // viel Breite nehmen.
               IconButton(
-                tooltip: 'Umbenennen',
+                tooltip: AppTooltips.trackRename,
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () => _handleRename(track, context, setModalState),
               ),
               IconButton(
-                tooltip: 'Als GPX exportieren',
+                tooltip: AppTooltips.trackExport,
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.ios_share),
                 onPressed: () => _handleExport(track),
               ),
               IconButton(
-                tooltip: 'Löschen',
+                tooltip: AppTooltips.trackDelete,
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => _handleDelete(track, context, setModalState),
@@ -1543,6 +1971,53 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
           onTap: () => _openTrackDetail(track),
         );
       },
+    );
+  }
+}
+
+/// Inhalt des "Aufzeichnung beenden"-Dialogs: Namensfeld und - bei einer
+/// Etappe einer mehrteiligen Aufzeichnung - der Haken "abschließen".
+/// Bewusst normale Text-Widgets (siehe _handleStop); eigener State für den
+/// Haken, da der Dialog selbst zustandslos gebaut wird.
+class _StopDialogContent extends StatefulWidget {
+  final TextEditingController controller;
+  final InputDecoration decoration;
+  final bool showFinishOption;
+  final ValueChanged<bool> onFinishChanged;
+
+  const _StopDialogContent({
+    required this.controller,
+    required this.decoration,
+    required this.showFinishOption,
+    required this.onFinishChanged,
+  });
+
+  @override
+  State<_StopDialogContent> createState() => _StopDialogContentState();
+}
+
+class _StopDialogContentState extends State<_StopDialogContent> {
+  bool _finish = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(controller: widget.controller, decoration: widget.decoration),
+        if (widget.showFinishOption)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _finish,
+            onChanged: (value) {
+              setState(() => _finish = value ?? false);
+              widget.onFinishChanged(_finish);
+            },
+            title: const Text('Tour abschließen'),
+          ),
+      ],
     );
   }
 }

@@ -64,6 +64,19 @@ class TrackStorageService {
     return tracks;
   }
 
+  /// Lädt einen einzelnen Track - null, wenn er nicht (mehr) existiert oder
+  /// unlesbar ist.
+  Future<RecordedTrack?> load(String id) async {
+    try {
+      final dir = await _tracksDirectory();
+      final file = File('${dir.path}/$id.json');
+      if (!await file.exists()) return null;
+      return RecordedTrack.fromJson(jsonDecode(await file.readAsString()) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> delete(String id) async {
     final dir = await _tracksDirectory();
     final file = File('${dir.path}/$id.json');

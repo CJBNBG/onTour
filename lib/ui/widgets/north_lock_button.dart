@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../util/app_tooltips.dart';
+import 'map_round_button.dart';
+
 /// Steuerelement zum Ausrichten der Karte nach Norden UND zum Einrasten
 /// dieser Ausrichtung - Standard-Verhalten aus der frühen, inzwischen
 /// entfallenen eigenständigen Kartenseite (siehe README Abschnitt 9), auf
@@ -34,41 +37,26 @@ class NorthLockButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: locked ? 'Nordausrichtung wieder freigeben' : 'Nordausrichtung einrasten',
-      child: Material(
-        color: locked ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
-        shape: const CircleBorder(),
-        elevation: 4,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onToggle,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Transform.rotate(
-                  angle: -rotationDegrees * math.pi / 180,
-                  child: Icon(
-                    Icons.navigation,
-                    color: locked ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                if (locked)
-                  Positioned(
-                    right: -4,
-                    bottom: -4,
-                    child: Icon(
-                      Icons.lock,
-                      size: 14,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
-                  ),
-              ],
-            ),
+    final scheme = Theme.of(context).colorScheme;
+    final color = locked ? scheme.onPrimaryContainer : scheme.primary;
+    return MapRoundButton(
+      tooltip: locked ? AppTooltips.northUnlock : AppTooltips.northLock,
+      highlighted: locked,
+      onPressed: onToggle,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Transform.rotate(
+            angle: -rotationDegrees * math.pi / 180,
+            child: Icon(Icons.navigation, color: color),
           ),
-        ),
+          if (locked)
+            Positioned(
+              right: -4,
+              bottom: -4,
+              child: Icon(Icons.lock, size: 14, color: scheme.onPrimaryContainer),
+            ),
+        ],
       ),
     );
   }

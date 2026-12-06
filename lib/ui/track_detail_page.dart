@@ -8,8 +8,10 @@ import 'package:latlong2/latlong.dart';
 import '../models/camping_site.dart';
 import '../models/recorded_track.dart';
 import '../services/app_preferences.dart';
+import '../services/journey_storage_service.dart';
 import '../services/track_import_export_service.dart';
 import '../services/track_storage_service.dart';
+import '../util/app_tooltips.dart';
 import '../util/track_formatter.dart';
 import '../util/track_profile_calculator.dart';
 import 'widgets/camping_marker_layer.dart';
@@ -69,6 +71,7 @@ class _TrackDetailPageState extends State<TrackDetailPage> with SingleTickerProv
 
   final MapController _mapController = MapController();
   final TrackStorageService _storageService = TrackStorageService();
+  final JourneyStorageService _journeyStorage = JourneyStorageService();
   final TrackImportExportService _importExportService = TrackImportExportService();
   bool _mapReady = false;
 
@@ -140,11 +143,15 @@ class _TrackDetailPageState extends State<TrackDetailPage> with SingleTickerProv
     if (newName == null || !mounted) return;
     final renamed = _track.copyWith(name: newName);
     await _storageService.save(renamed);
+    await _journeyStorage.renameLegEverywhere(renamed.id, newName);
     if (!mounted) return;
     setState(() => _track = renamed);
   }
 
   Future<void> _handleDelete() async {
+    // Ist der Track eine Etappe einer mehrteiligen Aufzeichnung?
+    final journeyName = (await _journeyStorage.findJourneyOfTrack(widget.track.id))?.name;
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -157,7 +164,8 @@ class _TrackDetailPageState extends State<TrackDetailPage> with SingleTickerProv
         // denen AutoHyphenatingTexts LayoutBuilder-Ansatz kollidiert.
         title: const Text('Track löschen?'),
         content: Text(
-          '"${_track.name}" wird endgültig gelöscht.',
+          '"${_track.name}" wird endgültig gelöscht.'
+          '${journeyName != null ? ' Sie ist eine Etappe von "$journeyName" und wird auch dort entfernt.' : ''}',
         ),
         actions: [
           // Bewusst normale Text-Widgets statt AutoHyphenatingText - siehe
@@ -179,6 +187,7 @@ class _TrackDetailPageState extends State<TrackDetailPage> with SingleTickerProv
     if (confirmed != true) return;
 
     await _storageService.delete(widget.track.id);
+    await _journeyStorage.removeLegEverywhere(widget.track.id);
     if (!mounted) return;
     // true signalisiert der aufrufenden TrackPage, dass die Liste
     // gespeicherter Tracks neu geladen werden sollte.
@@ -192,17 +201,17 @@ class _TrackDetailPageState extends State<TrackDetailPage> with SingleTickerProv
         title: AutoHyphenatingText(_track.name),
         actions: [
           IconButton(
-            tooltip: 'Umbenennen',
+            tooltip: AppTooltips.trackRename,
             icon: const Icon(Icons.edit_outlined),
             onPressed: _handleRename,
           ),
           IconButton(
-            tooltip: 'Als GPX exportieren',
+            tooltip: AppTooltips.trackExport,
             icon: const Icon(Icons.ios_share),
             onPressed: () => _importExportService.exportTrack(_track),
           ),
           IconButton(
-            tooltip: 'Löschen',
+            tooltip: AppTooltips.trackDelete,
             icon: const Icon(Icons.delete_outline),
             onPressed: _handleDelete,
           ),

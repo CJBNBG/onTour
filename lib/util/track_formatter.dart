@@ -16,8 +16,7 @@ class TrackFormatter {
 
   /// 1 m/s in Knoten (über die Seemeile von 1852 m).
   static const double knotsPerMeterPerSecond = 1.9438444924574;
-  static final DateFormat _dateTimeFormat =
-      DateFormat('dd.MM.yyyy, HH:mm', 'de_DE');
+  static final DateFormat _dateTimeFormat = DateFormat('dd.MM.yyyy, HH:mm', 'de_DE');
 
   /// Unterhalb von 1 km in Metern (ohne Nachkommastelle), sonst in km mit
   /// einer Nachkommastelle - analog zur Nachkommastellen-Logik von
@@ -27,14 +26,14 @@ class TrackFormatter {
   /// mit zwei, ab 1 sm mit einer Nachkommastelle.
   static String formatDistance(double meters, {bool nautical = false}) {
     if (nautical) {
-      if (meters < 100) return '${_noDecimal.format(meters)} m';
+      if (meters < 100) return '${_noDecimal.format(meters)}\u202Fm';
       final nm = meters / metersPerNauticalMile;
-      return '${(nm < 1 ? _twoDecimals : _oneDecimal).format(nm)} sm';
+      return '${(nm < 1 ? _twoDecimals : _oneDecimal).format(nm)}\u202Fsm';
     }
     if (meters < 1000) {
-      return '${_noDecimal.format(meters)} m';
+      return '${_noDecimal.format(meters)}\u202Fm';
     }
-    return '${_oneDecimal.format(meters / 1000)} km';
+    return '${_oneDecimal.format(meters / 1000)}\u202Fkm';
   }
 
   /// Dauer als H:MM:SS bzw. MM:SS, wenn unter einer Stunde.
@@ -54,17 +53,15 @@ class TrackFormatter {
   /// solange die Dauer noch bei null Sekunden liegt (z. B. direkt nach
   /// dem Start).
   static String formatAverageSpeed(double meters, Duration duration, {bool nautical = false}) {
-    if (duration.inSeconds <= 0) return nautical ? '- kn' : '- km/h';
+    if (duration.inSeconds <= 0) return nautical ? '-\u202Fkn' : '-\u202Fkm/h';
     return formatSpeed(meters / duration.inSeconds, nautical: nautical);
   }
 
   /// Geschwindigkeit aus m/s in km/h bzw. (nautisch) Knoten, eine
   /// Nachkommastelle.
   static String formatSpeed(double metersPerSecond, {bool nautical = false}) {
-    final value = nautical
-        ? metersPerSecond * knotsPerMeterPerSecond
-        : metersPerSecond * 3.6;
-    return '${_oneDecimal.format(value)} ${nautical ? 'kn' : 'km/h'}';
+    final value = nautical ? metersPerSecond * knotsPerMeterPerSecond : metersPerSecond * 3.6;
+    return '${_oneDecimal.format(value)}\u202F${nautical ? 'kn' : 'km/h'}';
   }
 
   static final NumberFormat _thousands = NumberFormat('#,##0', 'de_DE');
@@ -72,11 +69,9 @@ class TrackFormatter {
   /// Schrittzahl mit Tausenderpunkt, z. B. "12.345".
   static String formatSteps(int steps) => _thousands.format(steps);
 
-  static String formatDateTime(DateTime dateTime) =>
-      _dateTimeFormat.format(dateTime);
+  static String formatDateTime(DateTime dateTime) => _dateTimeFormat.format(dateTime);
 
   /// Vorschlag für einen Standard-Tracknamen, falls der Nutzer keinen
   /// eigenen einträgt.
-  static String suggestName(DateTime startTime) =>
-      'Track vom ${formatDateTime(startTime)}';
+  static String suggestName(DateTime startTime) => 'Track vom ${formatDateTime(startTime)}';
 }

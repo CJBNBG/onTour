@@ -8,17 +8,24 @@ import 'package:material_ui/material_ui.dart';
 /// berechnet intrinsische Breiten (siehe README Abschnitt 13). Das
 /// Textfeld gehört einem eigenen State, damit der Controller erst mit dem
 /// Dialog freigegeben wird (nicht schon beim Schließen der Animation).
-Future<String?> showRenameTrackDialog(BuildContext context, String currentName) {
+Future<String?> showRenameTrackDialog(
+  BuildContext context,
+  String currentName, {
+  String title = 'Track umbenennen',
+  String label = 'Name des Tracks',
+}) {
   return showDialog<String>(
     context: context,
-    builder: (_) => _RenameTrackDialog(currentName: currentName),
+    builder: (_) => _RenameTrackDialog(currentName: currentName, title: title, label: label),
   );
 }
 
 class _RenameTrackDialog extends StatefulWidget {
   final String currentName;
+  final String title;
+  final String label;
 
-  const _RenameTrackDialog({required this.currentName});
+  const _RenameTrackDialog({required this.currentName, required this.title, required this.label});
 
   @override
   State<_RenameTrackDialog> createState() => _RenameTrackDialogState();
@@ -45,14 +52,14 @@ class _RenameTrackDialogState extends State<_RenameTrackDialog> {
       // scrollable: bleibt auch mit Tastatur bedienbar (siehe TrackPage,
       // Dialog "Aufzeichnung beenden").
       scrollable: true,
-      title: const Text('Track umbenennen'),
+      title: Text(widget.title),
       content: TextField(
         controller: _controller,
         autofocus: true,
         textInputAction: TextInputAction.done,
         textCapitalization: TextCapitalization.sentences,
         onSubmitted: (_) => _submit(),
-        decoration: const InputDecoration(labelText: 'Name des Tracks'),
+        decoration: InputDecoration(labelText: widget.label),
       ),
       actions: [
         TextButton(

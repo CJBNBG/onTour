@@ -3837,3 +3837,216 @@ Danach `flutter pub get`.
 ## Testen
 Nur über den Play Store (interner Test): Version A installieren, B mit höherem versionCode
 hochladen, A öffnen. `flutter run` liefert nur einen verschluckten Fehler im Diagnose-Log.
+
+## 81: onTour – Mehrteilige Aufzeichnung (Journey), Schritt 1 bis 3 + Anpassungen (kumulativ)
+
+## Anpassungen nach dem ersten Test
+- Button beschriftet "Mehrteilig / mehrtägig" (zweizeilig, mit Tooltip); der
+  Start-Button daneben ist gleich hoch ("Aufzeichnung starten", zweizeilig).
+- Alle Profile können mehrteilige Aufzeichnungen starten (`supportsJourneys`
+  in user_profile.dart ist jetzt für alle `true`).
+- Beim Import fragt ein Dialog Name und Profil ab (neu:
+  lib/ui/widgets/import_journey_dialog.dart). Vorausgewählt ist das Profil aus
+  einem onTour-Export, sonst das aktuell gewählte. "Abbrechen" importiert nichts.
+
+Die Dateien liegen im Projekt-Layout (`lib/...`) und werden in das Projekt
+kopiert; gleichnamige Dateien werden ersetzt. Dieses ZIP enthält alle
+Schritte zusammen (1: Aufzeichnen, 2: Liste/Detailseite, 3: GPX).
+
+## Neu in Schritt 3
+- lib/util/gpx_converter.dart  (ersetzt die bisherige Datei)
+    `encodeJourney`: eine GPX-Datei, je Etappe ein <trk>; Name/ID/Profil in <metadata>
+    `decodeJourney`: erkennt Dateien mit mehreren Tracks bzw. onTour-Exporte
+    `encode`/`decode` für Einzel-Tracks verhalten sich wie bisher
+- lib/services/track_import_export_service.dart  (ersetzt die bisherige Datei)
+    `exportJourney`, `pickAndImport` (liefert Track ODER Journey)
+- lib/ui/journey_detail_page.dart   Export-Button (Teilen-Symbol) in der Titelleiste
+- lib/ui/track_page.dart            Import-Button der Liste erkennt Journeys automatisch
+
+## Verhalten
+- Export: eine .gpx-Datei, Etappen in Reihenfolge, über den Teilen-Dialog.
+  Fehlt ein Etappen-Track, fehlt er auch in der Datei.
+- Import (Button in der Track-Liste, unverändert): Eine Datei mit mehreren <trk>
+  oder mit onTour-Journey-Angaben wird als mehrteilige Aufzeichnung importiert
+  (Etappen als normale Tracks + abgeschlossene Journey). Ein erneuter Import
+  eines onTour-Exports ersetzt dieselbe Journey (gleiche ID). Die aktive Journey
+  wird nie überschrieben. Das Profil wird im Import-Dialog gewählt.
+
+## Aus Schritt 2
+journey_detail_page.dart, track_detail_page.dart, rename_track_dialog.dart,
+track_storage_service.dart, journey_storage_service.dart, journey.dart, track_page.dart
+
+## Aus Schritt 1
+journey.dart, journey_entry.dart, journey_storage_service.dart,
+start_journey_dialog.dart (neu); user_profile.dart, app_preferences.dart,
+track_recording_service.dart, track_page.dart (geändert)
+
+## Noch nicht enthalten
+Start-Kachel, Notizen und Fotos (Logbuch-Einträge als <wpt>), Camping-Marker
+auf der Journey-Karte.
+
+## Hinweis
+Ohne Flutter-SDK erstellt, nicht kompiliert: bitte `flutter analyze` laufen lassen.
+
+## 82: onTour – Mehrteilige Aufzeichnung (Journey), kumulativ
+
+## Neu in dieser Version: Etappen bearbeiten, Profil je Etappe, Einstellungen
+- Etappe bearbeiten (Menü an der Etappe in den Details): Name, Profil, Farbe
+  (Palette oder "Automatisch"). Name und Profil gelten auch für den Track.
+- Profilsymbol vor jeder Etappe; Einheiten der Etappe folgen ihrem Profil.
+- Jeder Track speichert sein Aufzeichnungsprofil (neues Feld `profile`, auch im
+  Checkpoint). "Etappe starten" übernimmt das gerade gewählte Profil.
+- Gesamtwerte (Strecke, Dauer, Tempo) und Profil-Diagramme zählen nur Etappen im
+  Profil der Aufzeichnung; Schritte zählen alle. Andere Etappen sind in der Liste
+  mit "nicht eingerechnet" markiert.
+- Etappe entfernen: Rückfrage, danach ist sie ein normaler Track in ihrem Profil.
+- Track-Liste: Etappen tragen ein Kettensymbol und "Etappe von ...", das Profil-
+  Symbol steht vor jedem Track. Löschen einer Etappe warnt (auch auf der Track-Detailseite).
+- Einstellungen > Anzeige > "Mehrteilige Aufzeichnungen": Farbe je Etappe / je
+  Profil sowie Etappen in der Track-Liste zeigen oder ausblenden.
+- GPX: Profil und Farbe jeder Etappe stehen im Export (onTour-Erweiterung) und
+  werden beim Import wiederhergestellt.
+
+Neu: models/journey_leg_color_mode.dart, util/journey_colors.dart,
+ui/widgets/edit_leg_dialog.dart. Geändert u. a.: journey.dart, recorded_track.dart,
+user_profile.dart, app_preferences.dart, track_recording_service.dart,
+gpx_converter.dart, journey_storage_service.dart, journey_detail_page.dart,
+track_page.dart, track_detail_page.dart, settings_page.dart.
+
+---
+
+## Anpassungen nach dem ersten Test
+- Button beschriftet "Mehrteilig / mehrtägig" (zweizeilig, mit Tooltip); der
+  Start-Button daneben ist gleich hoch ("Aufzeichnung starten", zweizeilig).
+- Alle Profile können mehrteilige Aufzeichnungen starten (`supportsJourneys`
+  in user_profile.dart ist jetzt für alle `true`).
+- Beim Import fragt ein Dialog Name und Profil ab (neu:
+  lib/ui/widgets/import_journey_dialog.dart). Vorausgewählt ist das Profil aus
+  einem onTour-Export, sonst das aktuell gewählte. "Abbrechen" importiert nichts.
+
+Die Dateien liegen im Projekt-Layout (`lib/...`) und werden in das Projekt
+kopiert; gleichnamige Dateien werden ersetzt. Dieses ZIP enthält alle
+Schritte zusammen (1: Aufzeichnen, 2: Liste/Detailseite, 3: GPX).
+
+## Neu in Schritt 3
+- lib/util/gpx_converter.dart  (ersetzt die bisherige Datei)
+    `encodeJourney`: eine GPX-Datei, je Etappe ein <trk>; Name/ID/Profil in <metadata>
+    `decodeJourney`: erkennt Dateien mit mehreren Tracks bzw. onTour-Exporte
+    `encode`/`decode` für Einzel-Tracks verhalten sich wie bisher
+- lib/services/track_import_export_service.dart  (ersetzt die bisherige Datei)
+    `exportJourney`, `pickAndImport` (liefert Track ODER Journey)
+- lib/ui/journey_detail_page.dart   Export-Button (Teilen-Symbol) in der Titelleiste
+- lib/ui/track_page.dart            Import-Button der Liste erkennt Journeys automatisch
+
+## Verhalten
+- Export: eine .gpx-Datei, Etappen in Reihenfolge, über den Teilen-Dialog.
+  Fehlt ein Etappen-Track, fehlt er auch in der Datei.
+- Import (Button in der Track-Liste, unverändert): Eine Datei mit mehreren <trk>
+  oder mit onTour-Journey-Angaben wird als mehrteilige Aufzeichnung importiert
+  (Etappen als normale Tracks + abgeschlossene Journey). Ein erneuter Import
+  eines onTour-Exports ersetzt dieselbe Journey (gleiche ID). Die aktive Journey
+  wird nie überschrieben. Das Profil wird im Import-Dialog gewählt.
+
+## Aus Schritt 2
+journey_detail_page.dart, track_detail_page.dart, rename_track_dialog.dart,
+track_storage_service.dart, journey_storage_service.dart, journey.dart, track_page.dart
+
+## Aus Schritt 1
+journey.dart, journey_entry.dart, journey_storage_service.dart,
+start_journey_dialog.dart (neu); user_profile.dart, app_preferences.dart,
+track_recording_service.dart, track_page.dart (geändert)
+
+## Noch nicht enthalten
+Start-Kachel, Notizen und Fotos (Logbuch-Einträge als <wpt>), Camping-Marker
+auf der Journey-Karte.
+
+## Hinweis
+Ohne Flutter-SDK erstellt, nicht kompiliert: bitte `flutter analyze` laufen lassen.
+
+## 83: onTour – Touren (mehrteilige Aufzeichnungen), kumulativ
+
+## Neu in dieser Version
+- Begriff "Tour" in der Oberfläche: Button "Tour starten", Dialoge, Meldungen,
+  Reiter "Tracks | Touren", Einstellungen > Anzeige > "Touren".
+- Details einer Tour: über der Etappenliste steht das Profil der Tour
+  ("Profil: Segeln", mit Symbol in der Profilfarbe).
+- Profilfarben einstellbar (Einstellungen > Anzeige > Touren > Profilfarben;
+  Antippen, Farbfeld wählen, "Standard" stellt zurück). Sie gelten für die
+  Einfärbung "Je Profil" und die Profilanzeige. Neu: ui/widgets/profile_color_dialog.dart;
+  geändert: app_preferences.dart, journey_colors.dart, journey_detail_page.dart,
+  settings_page.dart, track_page.dart, start_/import_journey_dialog.dart.
+
+---
+
+## Neu in dieser Version: Etappen bearbeiten, Profil je Etappe, Einstellungen
+- Etappe bearbeiten (Menü an der Etappe in den Details): Name, Profil, Farbe
+  (Palette oder "Automatisch"). Name und Profil gelten auch für den Track.
+- Profilsymbol vor jeder Etappe; Einheiten der Etappe folgen ihrem Profil.
+- Jeder Track speichert sein Aufzeichnungsprofil (neues Feld `profile`, auch im
+  Checkpoint). "Etappe starten" übernimmt das gerade gewählte Profil.
+- Gesamtwerte (Strecke, Dauer, Tempo) und Profil-Diagramme zählen nur Etappen im
+  Profil der Aufzeichnung; Schritte zählen alle. Andere Etappen sind in der Liste
+  mit "nicht eingerechnet" markiert.
+- Etappe entfernen: Rückfrage, danach ist sie ein normaler Track in ihrem Profil.
+- Track-Liste: Etappen tragen ein Kettensymbol und "Etappe von ...", das Profil-
+  Symbol steht vor jedem Track. Löschen einer Etappe warnt (auch auf der Track-Detailseite).
+- Einstellungen > Anzeige > "Mehrteilige Aufzeichnungen": Farbe je Etappe / je
+  Profil sowie Etappen in der Track-Liste zeigen oder ausblenden.
+- GPX: Profil und Farbe jeder Etappe stehen im Export (onTour-Erweiterung) und
+  werden beim Import wiederhergestellt.
+
+Neu: models/journey_leg_color_mode.dart, util/journey_colors.dart,
+ui/widgets/edit_leg_dialog.dart. Geändert u. a.: journey.dart, recorded_track.dart,
+user_profile.dart, app_preferences.dart, track_recording_service.dart,
+gpx_converter.dart, journey_storage_service.dart, journey_detail_page.dart,
+track_page.dart, track_detail_page.dart, settings_page.dart.
+
+---
+
+## Anpassungen nach dem ersten Test
+- Button beschriftet "Mehrteilig / mehrtägig" (zweizeilig, mit Tooltip); der
+  Start-Button daneben ist gleich hoch ("Aufzeichnung starten", zweizeilig).
+- Alle Profile können mehrteilige Aufzeichnungen starten (`supportsJourneys`
+  in user_profile.dart ist jetzt für alle `true`).
+- Beim Import fragt ein Dialog Name und Profil ab (neu:
+  lib/ui/widgets/import_journey_dialog.dart). Vorausgewählt ist das Profil aus
+  einem onTour-Export, sonst das aktuell gewählte. "Abbrechen" importiert nichts.
+
+Die Dateien liegen im Projekt-Layout (`lib/...`) und werden in das Projekt
+kopiert; gleichnamige Dateien werden ersetzt. Dieses ZIP enthält alle
+Schritte zusammen (1: Aufzeichnen, 2: Liste/Detailseite, 3: GPX).
+
+## Neu in Schritt 3
+- lib/util/gpx_converter.dart  (ersetzt die bisherige Datei)
+    `encodeJourney`: eine GPX-Datei, je Etappe ein <trk>; Name/ID/Profil in <metadata>
+    `decodeJourney`: erkennt Dateien mit mehreren Tracks bzw. onTour-Exporte
+    `encode`/`decode` für Einzel-Tracks verhalten sich wie bisher
+- lib/services/track_import_export_service.dart  (ersetzt die bisherige Datei)
+    `exportJourney`, `pickAndImport` (liefert Track ODER Journey)
+- lib/ui/journey_detail_page.dart   Export-Button (Teilen-Symbol) in der Titelleiste
+- lib/ui/track_page.dart            Import-Button der Liste erkennt Journeys automatisch
+
+## Verhalten
+- Export: eine .gpx-Datei, Etappen in Reihenfolge, über den Teilen-Dialog.
+  Fehlt ein Etappen-Track, fehlt er auch in der Datei.
+- Import (Button in der Track-Liste, unverändert): Eine Datei mit mehreren <trk>
+  oder mit onTour-Journey-Angaben wird als mehrteilige Aufzeichnung importiert
+  (Etappen als normale Tracks + abgeschlossene Journey). Ein erneuter Import
+  eines onTour-Exports ersetzt dieselbe Journey (gleiche ID). Die aktive Journey
+  wird nie überschrieben. Das Profil wird im Import-Dialog gewählt.
+
+## Aus Schritt 2
+journey_detail_page.dart, track_detail_page.dart, rename_track_dialog.dart,
+track_storage_service.dart, journey_storage_service.dart, journey.dart, track_page.dart
+
+## Aus Schritt 1
+journey.dart, journey_entry.dart, journey_storage_service.dart,
+start_journey_dialog.dart (neu); user_profile.dart, app_preferences.dart,
+track_recording_service.dart, track_page.dart (geändert)
+
+## Noch nicht enthalten
+Start-Kachel, Notizen und Fotos (Logbuch-Einträge als <wpt>), Camping-Marker
+auf der Journey-Karte.
+
+## Hinweis
+Ohne Flutter-SDK erstellt, nicht kompiliert: bitte `flutter analyze` laufen lassen.

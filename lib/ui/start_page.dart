@@ -15,6 +15,7 @@ import '../services/live_data_service.dart';
 import '../services/pressure_trend_service.dart';
 import '../services/step_counter_service.dart';
 import '../services/track_recording_service.dart';
+import '../util/app_tooltips.dart';
 import '../util/coordinate_formatter.dart';
 import '../util/speed_formatter.dart';
 import '../util/track_formatter.dart';
@@ -388,6 +389,9 @@ class _StartPageState extends State<StartPage> {
 
   // ==== Kachel-Rahmen ====
 
+  /// Hinweis (Tooltip) an einer antippbaren Kachel - ohne Text unverändert.
+  Widget _withTooltip(String? message, Widget child) => message == null ? child : Tooltip(message: message, child: child);
+
   /// Rahmen der hohen Kacheln: Kopfzeile (Symbol + Name) und beliebiger
   /// Inhalt.
   Widget _tile(
@@ -396,9 +400,10 @@ class _StartPageState extends State<StartPage> {
     required Widget child,
     VoidCallback? onTap,
     Widget? headerTrailing,
+    String? tooltip,
   }) {
     final theme = Theme.of(context);
-    return Card(
+    final card = Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -432,6 +437,7 @@ class _StartPageState extends State<StartPage> {
         ),
       ),
     );
+    return _withTooltip(tooltip, card);
   }
 
   Widget _compactTile(
@@ -446,9 +452,10 @@ class _StartPageState extends State<StartPage> {
     int rightFlex = 5,
     VoidCallback? onTap,
     Widget? headerTrailing,
+    String? tooltip,
   }) {
     final theme = Theme.of(context);
-    return Card(
+    final card = Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -518,6 +525,7 @@ class _StartPageState extends State<StartPage> {
         ),
       ),
     );
+    return _withTooltip(tooltip, card);
   }
 
   /// Großer Wert (optional mit kleinerer Einheit) - flach etwas kleiner.
@@ -549,6 +557,7 @@ class _StartPageState extends State<StartPage> {
     bool subtitleIsError = false,
     VoidCallback? onTap,
     Widget? headerTrailing,
+    String? tooltip,
   }) {
     if (compact) {
       return _compactTile(
@@ -558,6 +567,7 @@ class _StartPageState extends State<StartPage> {
         subtitleIsError: subtitleIsError,
         onTap: onTap,
         headerTrailing: headerTrailing,
+        tooltip: tooltip,
         trailing: _valueText(context, value, unit, compact: true),
       );
     }
@@ -567,6 +577,7 @@ class _StartPageState extends State<StartPage> {
       slot: slot,
       onTap: onTap,
       headerTrailing: headerTrailing,
+        tooltip: tooltip,
       child: Column(
         children: [
           Expanded(
@@ -726,6 +737,7 @@ class _StartPageState extends State<StartPage> {
           ),
       subtitleIsError: problem != null,
       onTap: () => widget.onOpenTab(_tabTacho),
+      tooltip: AppTooltips.openSpeed,
       headerTrailing: _buildStationaryIcon(),
     );
   }
@@ -778,6 +790,7 @@ class _StartPageState extends State<StartPage> {
         value: '-',
         subtitle: state == StepSensorState.permissionDeniedForever ? 'Antippen: in den App-Einstellungen erlauben' : 'Antippen: Zugriff auf Bewegung erlauben',
         onTap: () => unawaited(steps.requestPermission()),
+        tooltip: AppTooltips.stepPermission,
       );
     }
     if (state == StepSensorState.checking) {
@@ -802,6 +815,7 @@ class _StartPageState extends State<StartPage> {
           value: '-',
           subtitle: 'Zählt nur während einer Aufzeichnung',
           onTap: _showStepDebug,
+        tooltip: AppTooltips.stepDiagnostics,
         );
       }
       return _valueTile(
@@ -811,6 +825,7 @@ class _StartPageState extends State<StartPage> {
         value: fmt(session),
         subtitle: 'Seit Start der Aufzeichnung',
         onTap: _showStepDebug,
+        tooltip: AppTooltips.stepDiagnostics,
       );
     }
 
@@ -832,6 +847,7 @@ class _StartPageState extends State<StartPage> {
       value: fmt(steps.stepsToday),
       subtitle: session != null ? 'Aufzeichnung: ${TrackFormatter.formatSteps(session)}' : note,
       onTap: _showStepDebug,
+        tooltip: AppTooltips.stepDiagnostics,
     );
   }
 
@@ -880,8 +896,9 @@ class _StartPageState extends State<StartPage> {
       subtitle: problem ?? subtitle,
       subtitleIsError: problem != null,
       onTap: _openAltitudeCalibration,
+      tooltip: AppTooltips.calibrateAltitude,
       headerTrailing: Tooltip(
-        message: 'Antippen zum Kalibrieren',
+        message: AppTooltips.calibrateAltitude,
         child: Icon(Icons.tune, size: 18, color: Theme.of(context).colorScheme.primary),
       ),
     );
@@ -992,6 +1009,7 @@ class _StartPageState extends State<StartPage> {
       context,
       slot: SlotType.compass,
       onTap: () => widget.onOpenTab(_tabCompass),
+      tooltip: AppTooltips.openCompass,
       child: Column(
         children: [
           // Nur die Rose (nicht die ganze Seite) reagiert auf die bis zu

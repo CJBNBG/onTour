@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/journey_leg_color_mode.dart';
 import '../models/map_style.dart';
 import '../models/place_result.dart';
 import '../models/route_overlay.dart';
@@ -48,6 +49,10 @@ class AppPreferences extends ChangeNotifier {
   static const _stepCountModeKey = 'stepCountMode';
   static const _navigationNoticeVersionKey = 'navigationNoticeVersion';
   static const _navigationNoticeAcceptedAtKey = 'navigationNoticeAcceptedAt';
+  static const _activeJourneyKey = 'activeJourneyId';
+  static const _journeyLegColorModeKey = 'journeyLegColorMode';
+  static const _showJourneyLegsKey = 'showJourneyLegsInTrackList';
+  static const _profileLegColorKeyPrefix = 'profileLegColor_';
 
   /// Version des Hinweises "keine Navigation" (siehe README Abschnitt 70,
   /// util/navigation_notice.dart). ERHÖHEN, wenn sich der Hinweis inhaltlich
@@ -62,6 +67,73 @@ class AppPreferences extends ChangeNotifier {
 
   /// true, wenn der Nutzer den Akku-Hinweis dauerhaft ausgeblendet hat.
   bool get batteryHintDismissed => _batteryHintDismissed;
+
+  /// NEU: Vom Nutzer gewählte Profilfarben (ARGB) - ohne Eintrag gilt die
+  /// Standardfarbe des Profils ([UserProfile.legColor]).
+  final Map<UserProfile, int> _profileColors = {};
+
+  Color profileColor(UserProfile profile) => Color(_profileColors[profile] ?? profile.legColor.toARGB32());
+
+  bool isProfileColorCustomized(UserProfile profile) => _profileColors.containsKey(profile);
+
+  /// Setzt die Farbe eines Profils; null stellt die Standardfarbe wieder her.
+  Future<void> setProfileColor(UserProfile profile, int? colorValue) async {
+    if (colorValue == null) {
+      _profileColors.remove(profile);
+    } else {
+      _profileColors[profile] = colorValue;
+    }
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    final key = '$_profileLegColorKeyPrefix${profile.name}';
+    if (colorValue == null) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setInt(key, colorValue);
+    }
+  }
+
+  /// NEU: Einfärbung der Etappen auf der Karte (je Etappe / je Profil).
+  JourneyLegColorMode _journeyLegColorMode = JourneyLegColorMode.perLeg;
+  JourneyLegColorMode get journeyLegColorMode => _journeyLegColorMode;
+
+  Future<void> setJourneyLegColorMode(JourneyLegColorMode mode) async {
+    _journeyLegColorMode = mode;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_journeyLegColorModeKey, mode.name);
+  }
+
+  /// NEU: Etappen mehrteiliger Aufzeichnungen (mit Kettensymbol) auch in der
+  /// Track-Liste zeigen - false blendet sie dort aus (sie bleiben in ihrer
+  /// Aufzeichnung erhalten).
+  bool _showJourneyLegsInTrackList = true;
+  bool get showJourneyLegsInTrackList => _showJourneyLegsInTrackList;
+
+  Future<void> setShowJourneyLegsInTrackList(bool value) async {
+    _showJourneyLegsInTrackList = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_showJourneyLegsKey, value);
+  }
+
+  /// NEU (mehrteilige Aufzeichnung): ID der aktiven Journey - null, wenn
+  /// keine aktiv ist. Es gibt höchstens eine aktive Journey zugleich, und
+  /// sie bleibt bei einem Profilwechsel aktiv (die Journey merkt sich ihr
+  /// eigenes Profil).
+  String? _activeJourneyId;
+  String? get activeJourneyId => _activeJourneyId;
+
+  Future<void> setActiveJourneyId(String? id) async {
+    _activeJourneyId = id;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    if (id == null) {
+      await prefs.remove(_activeJourneyKey);
+    } else {
+      await prefs.setString(_activeJourneyKey, id);
+    }
+  }
 
   final Map<UserProfile, MapStyle> _profileMapStyles = {};
   final Map<UserProfile, RouteOverlay> _profileMapOverlays = {};
@@ -359,6 +431,18 @@ class AppPreferences extends ChangeNotifier {
     }
 
     _batteryHintDismissed = prefs.getBool(_batteryHintDismissedKey) ?? false;
+    _activeJourneyId = prefs.getString(_activeJourneyKey);
+    final storedColorMode = prefs.getString(_journeyLegColorModeKey);
+    if (storedColorMode != null) {
+      for (final mode in JourneyLegColorMode.values) {
+        if (mode.name == storedColorMode) _journeyLegColorMode = mode;
+      }
+    }
+    _showJourneyLegsInTrackList = prefs.getBool(_showJourneyLegsKey) ?? true;
+    for (final profile in UserProfile.values) {
+      final storedColor = prefs.getInt('$_profileLegColorKeyPrefix${profile.name}');
+      if (storedColor != null) _profileColors[profile] = storedColor;
+    }
     notifyListeners();
   }
 

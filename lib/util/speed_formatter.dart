@@ -30,8 +30,8 @@ class SpeedFormatter {
   /// kleiner dargestellte Zusatzangabe handelt).
   static String formatAccuracy(double? accuracyDisplayValue, SpeedUnit unit) {
     if (accuracyDisplayValue == null || accuracyDisplayValue.isNaN || accuracyDisplayValue < 0) {
-      return 'Genauigkeit: unbekannt';
+      return 'Genauigkeit:\u202Funbekannt';
     }
-    return 'Genauigkeit: ±${_oneDecimal.format(accuracyDisplayValue)} ${unit.symbol}';
+    return 'Genauigkeit: ±\u202F${_oneDecimal.format(accuracyDisplayValue)}\u202F${unit.symbol}';
   }
 }

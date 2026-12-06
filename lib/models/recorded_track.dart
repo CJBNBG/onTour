@@ -34,6 +34,11 @@ class RecordedTrack {
   /// Berechtigung, importierter oder älterer Track).
   final int? steps;
 
+  /// NEU: Profil, in dem aufgezeichnet wurde (Name eines UserProfile) - null
+  /// bei importierten oder älteren Tracks. Bleibt auch erhalten, wenn der
+  /// Track als Etappe aus einer mehrteiligen Aufzeichnung gelöst wird.
+  final String? profile;
+
   RecordedTrack({
     required this.id,
     required this.name,
@@ -43,12 +48,13 @@ class RecordedTrack {
     required this.distanceMeters,
     required this.recordedDuration,
     this.steps,
+    this.profile,
   });
 
   /// Kopie mit geändertem Namen (alle übrigen Felder, auch die [id], bleiben
   /// gleich - ein erneutes Speichern überschreibt dadurch dieselbe Datei,
   /// siehe TrackStorageService.save). Für das Umbenennen eines Tracks.
-  RecordedTrack copyWith({String? name}) => RecordedTrack(
+  RecordedTrack copyWith({String? name, String? profile}) => RecordedTrack(
         id: id,
         name: name ?? this.name,
         startTime: startTime,
@@ -57,6 +63,7 @@ class RecordedTrack {
         distanceMeters: distanceMeters,
         recordedDuration: recordedDuration,
         steps: steps,
+        profile: profile ?? this.profile,
       );
 
   Map<String, dynamic> toJson() => {
@@ -67,6 +74,7 @@ class RecordedTrack {
         'distanceMeters': distanceMeters,
         'recordedDurationSeconds': recordedDuration.inSeconds,
         if (steps != null) 'steps': steps,
+        if (profile != null) 'profile': profile,
         'points': points.map((p) => p.toJson()).toList(),
       };
 
@@ -85,6 +93,7 @@ class RecordedTrack {
                   .inSeconds,
         ),
         steps: (json['steps'] as num?)?.toInt(),
+        profile: json['profile'] as String?,
         points: (json['points'] as List)
             .map((p) => TrackPoint.fromJson(p as Map<String, dynamic>))
             .toList(),

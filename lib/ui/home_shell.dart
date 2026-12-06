@@ -8,6 +8,7 @@ import '../services/app_update_service.dart';
 import '../services/pressure_trend_service.dart';
 import '../services/step_counter_service.dart';
 import '../services/track_recording_service.dart';
+import '../util/app_tooltips.dart';
 import 'compass_page.dart';
 import 'info_page.dart';
 import 'navigation_notice_dialog.dart';
@@ -274,7 +275,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     // Info-Button (README Abschnitt 62).
                     SatelliteIndicator(status: _deviceStatus),
                     IconButton(
-                      tooltip: 'Info',
+                      tooltip: AppTooltips.infoPage,
                       icon: const Icon(Icons.info_outline),
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (context) => const InfoPage()),
