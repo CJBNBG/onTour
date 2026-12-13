@@ -37,6 +37,8 @@ class AppTooltips {
   static const String journeyDelete = 'Tour löschen';
   static const String journeyStart = 'Tour starten (mehrteilig oder mehrtägig)';
   static const String journeyEnd = 'Tour beenden';
+  static const String entryAdd = 'Notiz oder Foto zur Tour hinzufügen';
+  static const String photoRemove = 'Foto entfernen';
   static const String legMenu = 'Etappe bearbeiten oder entfernen';
 
   // ==== Übrige ====

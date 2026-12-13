@@ -8,6 +8,7 @@ import '../models/journey.dart';
 import '../models/recorded_track.dart';
 import '../util/gpx_converter.dart';
 import '../util/track_formatter.dart';
+import 'journey_storage_service.dart';
 import 'track_storage_service.dart';
 
 /// Ergebnis eines GPX-Imports: entweder ein einzelner Track oder - bei einer
@@ -98,8 +99,20 @@ class TrackImportExportService {
     final file = File('${tempDir.path}/${_sanitizedFileName(journey.name)}');
     await file.writeAsString(gpxContent);
 
+    // Die Fotos der Logbuch-Einträge (nur die der Wegpunkte in der GPX-Datei)
+    // gehen als weitere Dateien mit - der Teilen-Dialog nimmt mehrere an.
+    final photoStorage = JourneyStorageService();
+    final photos = <XFile>[];
+    for (final entry in journey.entries) {
+      if (entry.latitude == null || entry.longitude == null) continue;
+      for (final name in entry.photoFiles) {
+        final photo = await photoStorage.photoFile(journey.id, name);
+        if (await photo.exists()) photos.add(XFile(photo.path));
+      }
+    }
+
     await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path)], text: journey.name),
+      ShareParams(files: [XFile(file.path), ...photos], text: journey.name),
     );
     return true;
   }

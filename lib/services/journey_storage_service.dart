@@ -90,11 +90,45 @@ class JourneyStorageService {
     }
   }
 
+  // ignore: unintended_html_in_doc_comment
+  /// Ordner der Fotos einer Journey (journeys/<id>/photos) - mit [create]
+  /// wird er bei Bedarf angelegt.
+  Future<Directory> photoDirectory(String journeyId, {bool create = false}) async {
+    final dir = await _directory();
+    final photos = Directory('${dir.path}/$journeyId/photos');
+    if (create && !await photos.exists()) {
+      await photos.create(recursive: true);
+    }
+    return photos;
+  }
+
+  Future<File> photoFile(String journeyId, String name) async {
+    final dir = await photoDirectory(journeyId);
+    return File('${dir.path}/$name');
+  }
+
+  /// Löscht die genannten Foto-Kopien (nicht vorhandene werden übergangen).
+  Future<void> deletePhotos(String journeyId, Iterable<String> names) async {
+    if (names.isEmpty) return;
+    final dir = await photoDirectory(journeyId);
+    for (final name in names) {
+      final file = File('${dir.path}/$name');
+      if (await file.exists()) {
+        await file.delete();
+      }
+    }
+  }
+
   Future<void> delete(String id) async {
     final dir = await _directory();
     final file = File('${dir.path}/$id.json');
     if (await file.exists()) {
       await file.delete();
+    }
+    // Fotos der Logbuch-Einträge mit entfernen.
+    final folder = Directory('${dir.path}/$id');
+    if (await folder.exists()) {
+      await folder.delete(recursive: true);
     }
   }
 }

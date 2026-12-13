@@ -16,8 +16,8 @@ Der Quellcode steht unter der MIT-Lizenz.
 
 Da dieses Paket nur den Dart-Code (`lib/`), `pubspec.yaml` sowie eine
 native Android-Ergänzung enthält (kein fertiges `flutter create`-Grundgerüst,
-da das plattformabhängige Boilerplate am besten direkt mit deiner
-installierten Flutter-Version erzeugt wird), gehst du so vor:
+da das plattformabhängige Boilerplate am besten direkt mit der
+installierten Flutter-Version erzeugt wird):
 
 ```bash
 flutter create --platforms=android --org de.clausjbauer --project-name ontour .
@@ -43,7 +43,7 @@ haben. Führe bei Bedarf `flutter pub outdated` aus, um zu prüfen, ob
 neuere kompatible Versionen verfügbar sind.
 
 **Wichtig:** Der obige `flutter create`-Befehl erzeugt die applicationId
-`de.clausjbauer.ontour`. Wenn du einen anderen Org-/Projektnamen verwendest,
+`de.clausjbauer.ontour`. Wenn man einen anderen Org-/Projektnamen verwendet,
 muss die `package`-Zeile in der weiter unten beschriebenen
 `MainActivity.kt` entsprechend angepasst werden (sowie deren Pfad im
 Projekt) - siehe Abschnitt 3.
@@ -92,7 +92,7 @@ sichtbar im Log als `PlatformException` auf dem
 ("nicht gefährliche") Berechtigung - sie wird automatisch bei der
 Installation gewährt, es ist KEINE Laufzeit-Abfrage nötig.
 
-**Falls du die App im Google Play Store veröffentlichst:** Für
+**Falls die App im Google Play Store veröffentlicht wird:** Für
 Foreground-Service-Berechtigungen des Typs "location" verlangt die Play
 Console (seit Android 14) eine zusätzliche Begründung/Erklärung in der
 App-Übersicht (Bereich "App-Inhalt" → "Berechtigungen für
@@ -111,9 +111,7 @@ zusätzlich `native_android/de/clausjbauer/ontour/MainActivity.kt` bei (der
 Ordnerpfad unter `native_android/` spiegelt bewusst exakt den Zielpfad im
 generierten Projekt). Diese Datei ersetzt die von `flutter create`
 generierte `android/app/src/main/kotlin/de/clausjbauer/ontour/MainActivity.kt`
-1:1 - am einfachsten kopierst du den kompletten Inhalt von
-`native_android/de/` nach `android/app/src/main/kotlin/de/` und
-überschreibst die dort bereits vorhandene `MainActivity.kt`.
+1:1.
 
 (Pfad entspricht der oben verwendeten applicationId - bei abweichendem
 Org-/Projektnamen Pfad UND die `package`-Zeile in der Datei entsprechend
@@ -252,33 +250,6 @@ Track-Detailansicht gleichermaßen verwendet (siehe Abschnitt 9).
 Bereits online angezeigte Kartenausschnitte bleiben dadurch auch ohne
 Internetverbindung sichtbar - ganz automatisch, einfach durch normales
 Ansehen der Karte.
-
-**Bewusst NICHT umgesetzt:** ein Button zum vorausschauenden
-Herunterladen ganzer, noch nie angezeigter Regionen (z. B. "gesamtes
-Fahrgebiet vor der Tour herunterladen"). Dagegen sprechen zwei konkrete
-Gründe:
-
-1. **Nutzungsbedingungen von OpenStreetMap:** Der offizielle Tile-Server,
-   den diese App verwendet, verbietet ausdrücklich automatisiertes
-   Massen-Herunterladen von Kacheln ("bulk downloading") ohne vorherige
-   Absprache - das würde bei konsequenter Nutzung riskieren, dass die App
-   irgendwann serverseitig blockiert wird.
-2. **Lizenzfrage beim naheliegenden Paket:** Das einzige ausgereifte
-   Flutter-Paket für genau diesen Zweck (`flutter_map_tile_caching`,
-   "FMTC") steht unter der GPL-Lizenz - eine Einbindung würde
-   voraussichtlich bedeuten, dass auch diese App unter einer damit
-   kompatiblen, quelloffenen Lizenz weitergegeben werden müsste (bzw.
-   eine kostenpflichtige Lizenz vom Autor nötig wäre). Das ist eine
-   Entscheidung, die dir und nicht mir zustehen sollte - ich wollte sie
-   dir nicht stillschweigend "unterjubeln".
-
-**Falls du das trotzdem willst:** Der sauberste Weg wäre ein
-kommerzieller Kartenanbieter mit eigenem Offline-SDK und ausdrücklich
-erlaubtem Bulk-Download (z. B. Mapbox, Stadia Maps, Thunderforest) - das
-würde allerdings einen eigenen (meist kostenpflichtigen) API-Key
-erfordern, im Unterschied zum bisherigen Ansatz dieses Projekts, komplett
-ohne Registrierung auszukommen. Sag Bescheid, falls du diesen Weg gehen
-möchtest, dann bauen wir das gezielt darauf auf.
 
 ## 9. Kartendarstellung: gemeinsame Bausteine statt eigener Kartenseite
 
@@ -826,27 +797,6 @@ Betroffen waren:
   Kartenkacheln in `widgets/map_tile_layers.dart`).
 - **Nativer Event-Channel**: `ontour/gnss_satellite_count` statt
   `andrivol/gnss_satellite_count` in `services/satellite_service.dart`.
-
-**WICHTIG - was du selbst noch anpassen musst:** Die native
-`MainActivity.kt` (Abschnitt 3) war kein Bestandteil des mir
-vorliegenden Quelltexts und konnte daher hier nicht automatisch
-angepasst werden. Falls du sie bereits verwendest, musst du dort von
-Hand:
-
-1. den registrierten Event-Channel-Namen im Kotlin-Code von
-   `"andrivol/gnss_satellite_count"` auf
-   `"ontour/gnss_satellite_count"` ändern (muss exakt mit dem oben
-   genannten Dart-seitigen Namen übereinstimmen), und
-2. die `package`-Zeile sowie den Dateipfad von
-   `de/clausjbauer/andrivol/MainActivity.kt` nach
-   `de/clausjbauer/ontour/MainActivity.kt` verschieben/umbenennen.
-
-Falls du bereits ein bestehendes Flutter-Projekt (mit `android/`-Ordner)
-hast statt es neu über `flutter create` anzulegen, muss zusätzlich die
-`applicationId` in `android/app/build.gradle` (bzw. `build.gradle.kts`)
-manuell von `de.clausjbauer.andrivol` auf `de.clausjbauer.ontour`
-geändert werden - ein reiner Dateiname-/Code-Austausch in `lib/` genügt
-dafür nicht.
 
 ## 19. Track-Seite: Aufzeichnung, Speicherung und Detailansicht
 
@@ -1953,17 +1903,6 @@ berechnet; eine pausenbereinigte Dauer wie bei einer regulär beendeten
 Aufzeichnung gibt es naturgemäß nicht mehr (die Dauer entspricht der
 Differenz zwischen erstem und letztem Zeitstempel).
 
-**Was ich zusätzlich empfehle, falls das Problem weiterhin auftritt:**
-1. `flutter pub outdated` ausführen und `geolocator`/`geolocator_android`
-   auf die neueste Version bringen - falls die oben verlinkte
-   Fehlerkorrektur #1153 in deiner aktuell installierten Version noch
-   nicht enthalten ist, könnte ein Update allein schon helfen.
-2. Falls es erneut auftritt: `adb logcat` während bzw. kurz nach dem
-   Auftreten mitschneiden (idealerweise gefiltert auf `flutter` und
-   `AndroidRuntime`) - ein tatsächlicher nativer Absturz würde sich dort
-   als Stacktrace zeigen und die genaue Ursache eindeutig bestätigen,
-   was mir eine gezieltere Korrektur ermöglichen würde.
-
 **Betroffene Dateien:**
 - `lib/ui/widgets/profile_chart.dart` (30.1)
 - `lib/services/barometer_altitude_service.dart` (30.2)
@@ -2816,10 +2755,7 @@ auch Radfahrer an.
 Wanderrouten oder Radrouten (`https://tile.waymarkedtrails.org/hiking|cycling/{z}/{x}/{y}.png`,
 Waymarked Trails, CC-BY-SA). Die drei Zustände schließen sich gegenseitig
 aus; das Seemarken-Overlay bleibt davon unabhängig. Gespeichert über
-`AppPreferences.routeOverlay`. **Nutzungsbedingungen von Waymarked Trails
-konnte ich nicht abschließend prüfen** (keine Policy gefunden) - Quellenangabe
-ist erforderlich (Layer wird in der Quellenangabe der Karte genannt), bei
-größerer Nutzerzahl den Betreiber kontaktieren.
+`AppPreferences.routeOverlay`.
 
 **Bedienung:** Karten-Button (Abschnitt 51) und Einstellungen → Karten
 enthalten jetzt fünf Basiskarten, die Routen-Auswahl und den
@@ -2865,7 +2801,7 @@ Anbieter, und eigene Nachbildungen wären ohne Quelle fehleranfällig. Die App
 zeigt deshalb nur Hinweise, die aus Anbieterdokumentation stammen (z. B.
 Farbbedeutung bei CyclOSM, Wegedarstellung der Reit- und Wanderkarte), und
 verlinkt die vollständige Legende. Für TopPlusOpen und die Waymarked-Trails-
-Overlays habe ich keine eigene Zeichenerklärung gefunden - dort verweist der
+Overlays keine eigene Zeichenerklärung gefunden - dort verweist der
 Link auf die Produktbeschreibung bzw. die Webseite des Anbieters. Die Legenden-
 Links können sich ändern (Anbieter-Webseiten).
 
@@ -3885,9 +3821,6 @@ track_recording_service.dart, track_page.dart (geändert)
 Start-Kachel, Notizen und Fotos (Logbuch-Einträge als <wpt>), Camping-Marker
 auf der Journey-Karte.
 
-## Hinweis
-Ohne Flutter-SDK erstellt, nicht kompiliert: bitte `flutter analyze` laufen lassen.
-
 ## 82: onTour – Mehrteilige Aufzeichnung (Journey), kumulativ
 
 ## Neu in dieser Version: Etappen bearbeiten, Profil je Etappe, Einstellungen
@@ -3959,9 +3892,6 @@ track_recording_service.dart, track_page.dart (geändert)
 ## Noch nicht enthalten
 Start-Kachel, Notizen und Fotos (Logbuch-Einträge als <wpt>), Camping-Marker
 auf der Journey-Karte.
-
-## Hinweis
-Ohne Flutter-SDK erstellt, nicht kompiliert: bitte `flutter analyze` laufen lassen.
 
 ## 83: onTour – Touren (mehrteilige Aufzeichnungen), kumulativ
 
@@ -4048,5 +3978,38 @@ track_recording_service.dart, track_page.dart (geändert)
 Start-Kachel, Notizen und Fotos (Logbuch-Einträge als <wpt>), Camping-Marker
 auf der Journey-Karte.
 
-## Hinweis
-Ohne Flutter-SDK erstellt, nicht kompiliert: bitte `flutter analyze` laufen lassen.
+## 84: onTour – Logbuch für Touren: Notizen und Fotos (Schritt 4)
+
+Basis: der Projektstand mit Version 1.1.3-54 (Projektspeicher). Dieses ZIP
+enthält nur die neuen und die geänderten Dateien; dieselben Änderungen stehen
+als `onTour_v10_notizen_fotos.patch` bereit.
+
+## 1. pubspec.yaml
+Unter `dependencies:` ergänzen, dann `flutter pub get`:
+
+    image_picker: ^1.1.2
+
+Eine Berechtigung im AndroidManifest ist nicht nötig (Kamera-App per Intent,
+Galerie über die Android-Fotoauswahl). Auf einem Gerät mit Android 11 oder
+neuer testen, ob "Foto aufnehmen" die Kamera-App startet.
+
+## 2. Was neu ist
+- Statuskarte der aktiven Tour: neues Symbol "Notiz oder Foto zur Tour hinzufügen".
+  Zeit und Position gelten für den Moment des Antippens (Position: letzter
+  Aufzeichnungspunkt, sonst eine kurze Ortung, sonst ohne Position).
+- Eingabeseite: Text, Fotos aufnehmen oder aus der Galerie wählen, Fotos wieder
+  entfernen. Fotos werden auf höchstens 1600 px verkleinert (JPEG, Qualität 85)
+  und als Kopie in `journeys/<id>/photos/` gespeichert; die Originale bleiben
+  unberührt.
+- Tour-Detailseite: Einträge als Marker auf der Karte (Antippen zeigt den
+  Eintrag) und Abschnitt "Logbuch" in den Details. Anzeige mit Zeit, Position,
+  Text, Fotos (Großansicht mit Blättern und Zoom), Bearbeiten und Löschen.
+- GPX-Export einer Tour: Einträge mit Position als Wegpunkte (<wpt> mit Zeit,
+  Name, Beschreibung und je Foto ein Link auf den Dateinamen). Die Fotos gehen
+  als weitere Dateien im selben Teilen-Dialog mit.
+- GPX-Import: Wegpunkte werden als Einträge (Text, Position) übernommen. Fotos
+  werden nicht importiert. Beim erneuten Import derselben Tour bleiben vorhandene
+  Einträge samt Fotos erhalten.
+- Tour löschen entfernt auch die Foto-Kopien.
+- Info-Seite: Absatz zu Fotos angepasst.
+

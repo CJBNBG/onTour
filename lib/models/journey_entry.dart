@@ -28,6 +28,17 @@ class JourneyEntry {
     this.photoFiles = const [],
   });
 
+  /// Kopie mit geändertem Text und/oder geänderter Fotoliste (Zeitpunkt und
+  /// Position eines Eintrags ändern sich nicht).
+  JourneyEntry copyWith({String? text, List<String>? photoFiles}) => JourneyEntry(
+        id: id,
+        timestamp: timestamp,
+        latitude: latitude,
+        longitude: longitude,
+        text: text ?? this.text,
+        photoFiles: photoFiles ?? this.photoFiles,
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'ts': timestamp.toIso8601String(),

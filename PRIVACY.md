@@ -17,6 +17,7 @@ onTour benutzt kein Benutzerkonto, zeigt keine Werbung, nutzt keine Analyse- ode
 - **Sensoren:** Kompass (Magnetfeld, Gyroskop), Beschleunigung (Stillstandserkennung), Barometer (Höhe, Luftdruck-Trend) und Satellitenstatus (Anzahl der Satelliten im Fix).
 - **Schrittzähler:** nur, wenn du die Berechtigung „Körperliche Aktivität" erteilst. Um Mitternacht merkt sich die App den Zählerstand des Schrittsensors, damit die Tageszahl stimmt.
 - **Gespeicherte Daten:** aufgezeichnete und importierte Tracks (Positionen, Höhen, Geschwindigkeiten, Zeitstempel, bei Aufzeichnung auch die Schrittzahl), Einstellungen (Profil, Einheiten, Kartenwahl, Ziel), der Luftdruck-Verlauf der letzten Stunden, ein Zwischenspeicher der laufenden Aufzeichnung, der Zeitpunkt der Bestätigung des Hinweises „keine Navigation" sowie zwischengespeicherte Kartenkacheln.
+- **Fotos:** Fotos werden nur auf dem Gerät gespeichert und nur auf Wunsch des Nutzers über den Teilen-Dialog weitergegeben. onTour liest keine Fotos, die der Nutzer nicht ausdrücklich aufnimmt oder auswählt.
 - **Diagnose-Protokoll:** nur in Test-Versionen, nicht in der Version aus dem Play Store. Es wird nur weitergegeben, wenn du es selbst exportierst.
 
 Alle diese Daten bleiben auf deinem Gerät, bis du sie löschst oder die App deinstallierst. Weitergegeben wird nur, was du selbst exportierst oder teilst, zum Beispiel eine GPX-Datei über den Android-Teilen-Dialog. Die Schrittzahl wird im GPX-Export mitgeschrieben.

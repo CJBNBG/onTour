@@ -211,6 +211,21 @@ class Journey {
           l.trackId == trackId ? l.copyWith(name: name, profileName: profileName, colorValue: colorValue, clearColor: clearColor) : l,
       ]);
 
+  /// Fügt einen Logbuch-Eintrag hinzu bzw. ersetzt den mit derselben ID.
+  Journey withEntry(JourneyEntry entry) {
+    final updated = [
+      for (final e in entries)
+        if (e.id != entry.id) e,
+      entry,
+    ]..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    return copyWith(entries: updated);
+  }
+
+  Journey withoutEntry(String entryId) => copyWith(entries: [
+        for (final e in entries)
+          if (e.id != entryId) e,
+      ]);
+
   Journey completed(DateTime at) => copyWith(status: JourneyStatus.completed, endTime: at);
 
   Journey copyWith({

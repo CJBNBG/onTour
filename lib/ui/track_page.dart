@@ -10,6 +10,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:flutter/services.dart';
 
 import '../models/journey.dart';
+import '../models/journey_entry.dart';
 import '../models/place_result.dart';
 import '../models/recorded_track.dart';
 import '../models/speed_accuracy_mode.dart';
@@ -25,6 +26,7 @@ import '../util/gpx_converter.dart';
 import '../util/track_formatter.dart';
 import '../util/track_profile_calculator.dart';
 import 'journey_detail_page.dart';
+import 'journey_entry_page.dart';
 import 'track_detail_page.dart';
 import 'widgets/accuracy_badge.dart';
 import 'widgets/map_tile_layers.dart';
@@ -478,6 +480,55 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     }
   }
 
+  /// Position für einen Logbuch-Eintrag: bei laufender Aufzeichnung der
+  /// letzte Punkt, sonst eine frische Ortung (höchstens 6 s) - null ohne
+  /// Ortung (der Eintrag bleibt dann ohne Position).
+  Future<LatLng?> _currentPositionForEntry() async {
+    final points = widget.recordingService.points;
+    if (widget.recordingService.state == RecordingState.recording && points.isNotEmpty) {
+      return LatLng(points.last.latitude, points.last.longitude);
+    }
+    try {
+      final position = await Geolocator.getCurrentPosition().timeout(const Duration(seconds: 6));
+      return LatLng(position.latitude, position.longitude);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fügt der aktiven Tour einen Logbuch-Eintrag (Notiz und/oder Fotos) hinzu.
+  /// Zeitpunkt und Position gelten für den Moment des Antippens; die Position
+  /// wird während der Eingabe im Hintergrund ermittelt.
+  Future<void> _handleAddEntry() async {
+    final journey = _activeJourney;
+    if (journey == null) return;
+    final now = DateTime.now();
+    final position = _currentPositionForEntry();
+
+    final result = await Navigator.of(context).push<JourneyEntryResult>(
+      MaterialPageRoute(builder: (_) => JourneyEntryPage(journeyId: journey.id)),
+    );
+    if (result == null) return;
+    final where = await position;
+
+    final stored = await _journeyStorage.load(journey.id);
+    if (stored == null) return;
+    final updated = stored.withEntry(JourneyEntry(
+      id: now.microsecondsSinceEpoch.toString(),
+      timestamp: now,
+      latitude: where?.latitude,
+      longitude: where?.longitude,
+      text: result.text,
+      photoFiles: result.photos,
+    ));
+    await _journeyStorage.save(updated);
+    if (!mounted) return;
+    setState(() => _activeJourney = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Eintrag im Logbuch gespeichert.')),
+    );
+  }
+
   /// Beendet die aktive Journey (Menü der Statuskarte) nach Rückfrage.
   Future<void> _handleEndJourney() async {
     final journey = _activeJourney;
@@ -715,6 +766,15 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     var id = imported.id ?? first.id;
     if (id == widget.preferences.activeJourneyId) id = first.id;
 
+    // Vorhandene Logbuch-Einträge (mit Fotos) bleiben erhalten, wenn dieselbe
+    // Tour erneut importiert wird - die Datei liefert nur Text und Position.
+    final existing = await _journeyStorage.load(id);
+    final entryById = {for (final e in imported.entries) e.id: e};
+    for (final e in existing?.entries ?? const <JourneyEntry>[]) {
+      entryById[e.id] = e;
+    }
+    final entries = entryById.values.toList()..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+
     final journey = Journey(
       id: id,
       name: name,
@@ -725,6 +785,7 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
       legs: [
         for (final t in imported.tracks) JourneyLeg.fromTrack(t).copyWith(colorValue: imported.legColors[t.id]),
       ],
+      entries: entries,
     );
     await _journeyStorage.save(journey);
     return journey;
@@ -1559,17 +1620,17 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
         children: [
           Expanded(
             child: FilledButton.icon(
-              onPressed: () => _handleStart(journeyId: journey.id),
-              icon: const Icon(Icons.link),
-              label: AutoHyphenatingText('Etappe starten'),
+              onPressed: () => _handleStart(),
+              icon: const Icon(Icons.fiber_manual_record),
+              label: AutoHyphenatingText('Einzeltrack'),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () => _handleStart(),
-              icon: const Icon(Icons.fiber_manual_record),
-              label: AutoHyphenatingText('Einzeltrack'),
+            child: FilledButton.icon(
+              onPressed: () => _handleStart(journeyId: journey.id),
+              icon: const Icon(Icons.link),
+              label: AutoHyphenatingText('Etappe starten'),
             ),
           ),
         ],
@@ -1661,6 +1722,12 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
                   ),
                 ],
               ),
+            ),
+            IconButton(
+              tooltip: AppTooltips.entryAdd,
+              color: scheme.onSecondaryContainer,
+              icon: const Icon(Icons.edit_note),
+              onPressed: _handleAddEntry,
             ),
             PopupMenuButton<String>(
               tooltip: AppTooltips.journeyEnd,

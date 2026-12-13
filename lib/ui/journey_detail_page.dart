@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:auto_hyphenating_text/auto_hyphenating_text.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/journey.dart';
+import '../models/journey_entry.dart';
 import '../models/recorded_track.dart';
 import '../models/track_point.dart';
 import '../models/user_profile.dart';
@@ -14,11 +16,15 @@ import '../services/journey_storage_service.dart';
 import '../services/track_import_export_service.dart';
 import '../services/track_storage_service.dart';
 import '../util/app_tooltips.dart';
+import '../util/coordinate_formatter.dart';
 import '../util/journey_colors.dart';
 import '../util/track_formatter.dart';
 import '../util/track_profile_calculator.dart';
+import 'journey_entry_page.dart';
+import 'journey_photo_viewer.dart';
 import 'track_detail_page.dart';
 import 'widgets/edit_leg_dialog.dart';
+import 'widgets/journey_photo_thumb.dart';
 import 'widgets/map_legend_button.dart';
 import 'widgets/map_style_button.dart';
 import 'widgets/map_tile_layers.dart';
@@ -79,6 +85,10 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> with SingleTicker
   bool _mapReady = false;
   List<_LegData> _legs = const [];
   List<TrackProfilePoint> _profile = const [];
+
+  // ignore: unintended_html_in_doc_comment
+  /// Ordner der Fotos dieser Tour (journeys/<id>/photos).
+  String? _photoDir;
 
   double _rotationDegrees = 0;
   bool _northLocked = true;
@@ -141,7 +151,10 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> with SingleTicker
     if (!mounted) return;
 
     final profile = TrackProfileCalculator.compute(_thin(allPoints, _maxProfilePoints));
+    final photoDir = (await _journeyStorage.photoDirectory(stored.id)).path;
+    if (!mounted) return;
     setState(() {
+      _photoDir = photoDir;
       _journey = stored;
       _legs = loaded;
       _profile = profile;
@@ -232,6 +245,164 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> with SingleTicker
     await _journeyStorage.delete(_journey.id);
     if (!mounted) return;
     Navigator.of(context).pop(true);
+  }
+
+  // ==== Logbuch ====
+
+  File _photoFile(String name) => File('${_photoDir ?? ''}/$name');
+
+  void _openPhotos(BuildContext navContext, JourneyEntry entry, int index) {
+    Navigator.of(navContext).push(
+      MaterialPageRoute<void>(
+        builder: (_) => JourneyPhotoViewer(
+          files: [for (final name in entry.photoFiles) _photoFile(name)],
+          initialIndex: index,
+        ),
+      ),
+    );
+  }
+
+  /// Zeigt einen Eintrag (Zeit, Position, Text, Fotos) mit den Aktionen
+  /// "Bearbeiten" und "Löschen".
+  Future<void> _showEntry(JourneyEntry entry) async {
+    final theme = Theme.of(context);
+    final lat = entry.latitude;
+    final lon = entry.longitude;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(TrackFormatter.formatDateTime(entry.timestamp), style: theme.textTheme.titleMedium),
+              if (lat != null && lon != null)
+                Text(
+                  CoordinateFormatter.formatPosition(lat, lon, widget.preferences.positionDisplayFormat).join('\n'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              if (entry.text.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SelectableText(entry.text, style: theme.textTheme.bodyLarge),
+              ],
+              if (entry.photoFiles.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var i = 0; i < entry.photoFiles.length; i++)
+                      JourneyPhotoThumb(
+                        file: _photoFile(entry.photoFiles[i]),
+                        size: 110,
+                        onTap: () => _openPhotos(sheetContext, entry, i),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(sheetContext).pop('edit'),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Bearbeiten'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(sheetContext).pop('delete'),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Löschen'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'edit') {
+      await _editEntry(entry);
+    } else if (action == 'delete') {
+      await _deleteEntry(entry);
+    }
+  }
+
+  Future<void> _editEntry(JourneyEntry entry) async {
+    final result = await Navigator.of(context).push<JourneyEntryResult>(
+      MaterialPageRoute(builder: (_) => JourneyEntryPage(journeyId: _journey.id, entry: entry)),
+    );
+    if (result == null || !mounted) return;
+    await _journeyStorage.save(_journey.withEntry(entry.copyWith(text: result.text, photoFiles: result.photos)));
+    if (!mounted) return;
+    await _load();
+  }
+
+  Future<void> _deleteEntry(JourneyEntry entry) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        // Normale Text-Widgets, siehe track_page.dart (_handleStop).
+        title: const Text('Eintrag löschen?'),
+        content: Text(
+          entry.photoFiles.isEmpty
+              ? 'Der Eintrag wird endgültig gelöscht.'
+              : 'Der Eintrag und seine ${entry.photoFiles.length} '
+                  '${entry.photoFiles.length == 1 ? 'Foto' : 'Fotos'} werden endgültig gelöscht.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Löschen'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _journeyStorage.deletePhotos(_journey.id, entry.photoFiles);
+    await _journeyStorage.save(_journey.withoutEntry(entry.id));
+    if (!mounted) return;
+    await _load();
+  }
+
+  /// Abschnitt "Logbuch" der Details: Einträge chronologisch.
+  List<Widget> _buildLogbook(BuildContext context) {
+    final theme = Theme.of(context);
+    return [
+      AutoHyphenatingText('Logbuch', style: theme.textTheme.titleMedium),
+      const SizedBox(height: 4),
+      if (_journey.entries.isEmpty)
+        AutoHyphenatingText(
+          'Noch keine Einträge. Notizen und Fotos fügst du über die '
+          'Statuskarte der laufenden Tour hinzu.',
+          style: theme.textTheme.bodySmall,
+        )
+      else
+        for (final entry in _journey.entries)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(entry.photoFiles.isEmpty ? Icons.sticky_note_2_outlined : Icons.photo_outlined),
+            title: Text(
+              entry.text.trim().isEmpty ? 'Foto' : entry.text.trim().split('\n').first,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              '${TrackFormatter.formatDateTime(entry.timestamp)}'
+              '${entry.photoFiles.isEmpty ? '' : ' · ${entry.photoFiles.length} ${entry.photoFiles.length == 1 ? 'Foto' : 'Fotos'}'}',
+            ),
+            onTap: () => _showEntry(entry),
+          ),
+    ];
   }
 
   Future<void> _openLeg(RecordedTrack track) async {
@@ -442,8 +613,7 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> with SingleTicker
                           strokeWidth: 2,
                           color: scheme.onSurface.withValues(alpha: 0.4),
                         ),
-                      for (final l in drawn)
-                        Polyline(points: l.points, strokeWidth: 5, color: l.color),
+                      for (final l in drawn) Polyline(points: l.points, strokeWidth: 5, color: l.color),
                     ],
                   ),
                   MarkerLayer(
@@ -474,6 +644,18 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> with SingleTicker
                         height: 28,
                         child: Icon(Icons.flag, color: scheme.primary, size: 28),
                       ),
+                      // Logbuch-Einträge mit Position: Antippen zeigt den Eintrag.
+                      for (final entry in _journey.entries)
+                        if (entry.latitude != null && entry.longitude != null)
+                          Marker(
+                            point: LatLng(entry.latitude!, entry.longitude!),
+                            width: 32,
+                            height: 32,
+                            child: GestureDetector(
+                              onTap: () => _showEntry(entry),
+                              child: Icon(Icons.sticky_note_2, color: scheme.tertiary, size: 28),
+                            ),
+                          ),
                     ],
                   ),
                 ],
@@ -515,9 +697,7 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> with SingleTicker
 
   Widget _buildStatsCard(BuildContext context) {
     final end = _journey.endTime;
-    final period = end == null
-        ? '${TrackFormatter.formatDateTime(_journey.startTime)} - noch aktiv'
-        : '${TrackFormatter.formatDateTime(_journey.startTime)} - ${TrackFormatter.formatDateTime(end)}';
+    final period = end == null ? '${TrackFormatter.formatDateTime(_journey.startTime)} - noch aktiv' : '${TrackFormatter.formatDateTime(_journey.startTime)} - ${TrackFormatter.formatDateTime(end)}';
     final distance = _journey.totalDistanceMeters;
     final duration = _journey.totalDuration;
     final steps = _journey.totalSteps;
@@ -593,6 +773,8 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> with SingleTicker
         AutoHyphenatingText('Etappen', style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),
         for (var i = 0; i < _legs.length; i++) _buildLegTile(context, i, _legs[i]),
+        const SizedBox(height: 24),
+        ..._buildLogbook(context),
         const SizedBox(height: 24),
         AutoHyphenatingText('Profile über alle Etappen', style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),

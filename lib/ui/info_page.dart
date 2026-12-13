@@ -341,9 +341,12 @@ class _InfoPageState extends State<InfoPage> {
             AutoHyphenatingText(
               'Keine Erlaubnis brauchen die Sensoren deines Geräts (Kompass, '
               'Bewegung, Luftdruck) und das Speichern oder Teilen von Strecken '
-              'als Datei. Das läuft über die normalen Android-Fenster. onTour '
-              'greift nicht auf Kontakte, Fotos, Kamera, Mikrofon oder '
-              'Nachrichten zu.',
+              'als Datei. Das läuft über die normalen Android-Fenster. Auch '
+              'Fotos für Tour-Notizen nimmst du über die Kamera-App auf oder '
+              'wählst sie in der Android-Fotoauswahl aus; onTour sieht nur '
+              'die Fotos, die du dort bestätigst, und speichert eine '
+              'verkleinerte Kopie auf deinem Gerät. Sonst greift onTour nicht '
+              'auf Fotos, Kamera, Kontakte, Mikrofon oder Nachrichten zu.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 24),

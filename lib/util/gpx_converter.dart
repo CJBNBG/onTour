@@ -2,6 +2,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:xml/xml.dart';
 
 import '../models/journey.dart';
+import '../models/journey_entry.dart';
 import '../models/recorded_track.dart';
 import '../models/track_point.dart';
 
@@ -26,12 +27,17 @@ class GpxJourneyImport {
   /// Track-ID - Etappen ohne Eintrag bekommen automatisch eine Farbe.
   final Map<String, int> legColors;
 
+  /// Logbuch-Einträge (GPX-Wegpunkte) - nur Text und Position, Fotos gehen
+  /// beim Export als eigene Dateien mit und werden nicht importiert.
+  final List<JourneyEntry> entries;
+
   const GpxJourneyImport({
     required this.id,
     required this.name,
     required this.profileName,
     required this.tracks,
     required this.legColors,
+    required this.entries,
   });
 }
 
@@ -117,6 +123,11 @@ class GpxConverter {
           },
         );
 
+        // Laut GPX-Schema stehen die Wegpunkte vor den Tracks.
+        for (final entry in journey.entries) {
+          _writeWpt(builder, entry);
+        }
+
         for (final track in tracks) {
           JourneyLeg? leg;
           for (final l in journey.legs) {
@@ -128,6 +139,37 @@ class GpxConverter {
     );
 
     return builder.buildDocument().toXmlString(pretty: true, indent: '  ');
+  }
+
+  /// Schreibt einen Logbuch-Eintrag als Wegpunkt (Zeit, Name = erste Zeile,
+  /// Beschreibung = ganzer Text, je Foto ein Link auf den Dateinamen).
+  /// Einträge ohne Position lassen sich in GPX nicht ausdrücken und fehlen.
+  static void _writeWpt(XmlBuilder builder, JourneyEntry entry) {
+    final lat = entry.latitude;
+    final lon = entry.longitude;
+    if (lat == null || lon == null) return;
+    final text = entry.text.trim();
+    final firstLine = text.split('\n').first.trim();
+    final name = firstLine.isEmpty ? 'Foto' : (firstLine.length > 60 ? '${firstLine.substring(0, 60)}…' : firstLine);
+    builder.element(
+      'wpt',
+      nest: () {
+        builder.attribute('lat', lat.toString());
+        builder.attribute('lon', lon.toString());
+        builder.element('time', nest: entry.timestamp.toUtc().toIso8601String());
+        builder.element('name', nest: name);
+        if (text.isNotEmpty) builder.element('desc', nest: text);
+        for (final photo in entry.photoFiles) {
+          builder.element(
+            'link',
+            nest: () {
+              builder.attribute('href', photo);
+              builder.element('type', nest: 'image/jpeg');
+            },
+          );
+        }
+      },
+    );
   }
 
   static void _writeGpxAttributes(XmlBuilder builder) {
@@ -282,6 +324,27 @@ class GpxConverter {
     }
     tracks.sort((a, b) => a.startTime.compareTo(b.startTime));
 
+    // Wegpunkte als Logbuch-Einträge (Text aus <desc>, sonst <name>). Die ID
+    // ist - wie beim Anlegen in der App - der Zeitstempel in Mikrosekunden,
+    // so lässt sich ein erneuter Import den vorhandenen Einträgen zuordnen.
+    final entries = <JourneyEntry>[];
+    for (final wpt in gpxElement.findElements('wpt')) {
+      final lat = double.tryParse(wpt.getAttribute('lat') ?? '');
+      final lon = double.tryParse(wpt.getAttribute('lon') ?? '');
+      if (lat == null || lon == null) continue;
+      final time = DateTime.tryParse(wpt.getElement('time')?.innerText ?? '')?.toLocal() ?? tracks.first.startTime;
+      final desc = wpt.getElement('desc')?.innerText.trim() ?? '';
+      final wptName = wpt.getElement('name')?.innerText.trim() ?? '';
+      entries.add(JourneyEntry(
+        id: time.microsecondsSinceEpoch.toString(),
+        timestamp: time,
+        latitude: lat,
+        longitude: lon,
+        text: desc.isNotEmpty ? desc : (wptName == 'Foto' ? '' : wptName),
+      ));
+    }
+    entries.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+
     final metadataName = metadata?.getElement('name')?.innerText.trim();
     return GpxJourneyImport(
       id: journeyElement?.getAttribute('id'),
@@ -289,6 +352,7 @@ class GpxConverter {
       profileName: journeyElement?.getAttribute('profile'),
       tracks: tracks,
       legColors: legColors,
+      entries: entries,
     );
   }
 
