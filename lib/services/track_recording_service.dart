@@ -133,13 +133,11 @@ class TrackRecordingService {
   /// beendet wird, siehe _pauseInternal/Abschnitt 19) im Hintergrund
   /// beendet wird - ein `AlarmManager`-Alarm übersteht das dagegen, da er
   /// systemseitig verwaltet wird, unabhängig vom App-Prozess.
-  static const MethodChannel _reminderChannel =
-      MethodChannel('ontour/auto_pause_reminder');
+  static const MethodChannel _reminderChannel = MethodChannel('ontour/auto_pause_reminder');
 
   StreamSubscription<Position>? _subscription;
   final List<TrackPoint> _points = [];
-  final StreamController<void> _updatesController =
-      StreamController<void>.broadcast();
+  final StreamController<void> _updatesController = StreamController<void>.broadcast();
 
   final MotionService _motionService = MotionService();
   StreamSubscription<bool>? _motionSubscription;
@@ -269,7 +267,7 @@ class TrackRecordingService {
       }
       baseline ??= _startTime;
       if (baseline != null && now.difference(baseline) > _maxSilenceWhileRecording) {
-        return 'Seit über ${_maxSilenceWhileRecording.inSeconds} s keine Position empfangen';
+        return 'Seit über ${_maxSilenceWhileRecording.inSeconds}\u202Fs keine Position empfangen';
       }
     }
     return null;
@@ -404,9 +402,7 @@ class TrackRecordingService {
   /// true, solange ein GPS-Stream laufen soll: bei aktiver Aufzeichnung UND
   /// waehrend einer AUTOMATISCHEN Pause (dort nur zur Bewegungserkennung,
   /// es werden keine Punkte gespeichert).
-  bool get _shouldListen =>
-      _state == RecordingState.recording ||
-      (_state == RecordingState.paused && _autoPaused);
+  bool get _shouldListen => _state == RecordingState.recording || (_state == RecordingState.paused && _autoPaused);
 
   /// Aktuell konfigurierte Wartezeit für die Pause-Erinnerung (siehe
   /// README Abschnitt 22) - von außen aktuell zu halten (siehe
@@ -442,9 +438,7 @@ class TrackRecordingService {
   Duration get elapsed {
     final start = _startTime;
     if (start == null) return Duration.zero;
-    final end = _state == RecordingState.paused && _pauseStartedAt != null
-        ? _pauseStartedAt!
-        : DateTime.now();
+    final end = _state == RecordingState.paused && _pauseStartedAt != null ? _pauseStartedAt! : DateTime.now();
     final raw = end.difference(start) - _pausedDuration;
     return raw.isNegative ? Duration.zero : raw;
   }
@@ -524,9 +518,9 @@ class TrackRecordingService {
       if (elapsedSinceStop < _minRestartGap) {
         final remaining = _minRestartGap - elapsedSinceStop;
         unawaited(DiagnosticLogService.instance.log(
-          'Warte ${remaining.inMilliseconds} ms vor Neustart des '
+          'Warte ${remaining.inMilliseconds}\u202Fms vor Neustart des '
           'Positions-Streams (vorherige Aufzeichnung erst vor '
-          '${elapsedSinceStop.inMilliseconds} ms beendet)',
+          '${elapsedSinceStop.inMilliseconds}\u202Fms beendet)',
         ));
         await Future<void>.delayed(remaining);
       }
@@ -600,8 +594,7 @@ class TrackRecordingService {
   /// auch während einer Pause, damit ein Wiederanfahren nach einer
   /// automatischen Pause zuverlässig erkannt wird.
   void _startMotionListening() {
-    _motionSubscription ??=
-        _motionService.isStationaryStream().listen(_onStationaryChanged);
+    _motionSubscription ??= _motionService.isStationaryStream().listen(_onStationaryChanged);
   }
 
   Future<void> _stopMotionListening() async {
@@ -780,12 +773,7 @@ class TrackRecordingService {
 
     // Kurs ueber Grund (GPS) nur bei echter Bewegung gueltig - NICHT der
     // Magnetkompass der Kompass-Seite.
-    _currentHeadingDegrees = (validSpeed != null &&
-            validSpeed >= _minSpeedForHeadingMs &&
-            position.heading.isFinite &&
-            position.heading >= 0)
-        ? position.heading
-        : null;
+    _currentHeadingDegrees = (validSpeed != null && validSpeed >= _minSpeedForHeadingMs && position.heading.isFinite && position.heading >= 0) ? position.heading : null;
 
     // Automatische Pause: keinen Punkt aufzeichnen, nur pruefen, ob GPS
     // Bewegung zeigt - dann automatisch fortsetzen (auch bei ruhiger Fahrt,
@@ -793,12 +781,11 @@ class TrackRecordingService {
     if (_state == RecordingState.paused && _autoPaused) {
       if (validSpeed != null && validSpeed >= _gpsResumeMinSpeedMs) {
         _resumeSpeedStreak++;
-        if (validSpeed >= _gpsResumeFastSpeedMs ||
-            _resumeSpeedStreak >= _gpsResumeConfirmations) {
+        if (validSpeed >= _gpsResumeFastSpeedMs || _resumeSpeedStreak >= _gpsResumeConfirmations) {
           _resumeSpeedStreak = 0;
           unawaited(DiagnosticLogService.instance.log(
             'Automatisches Fortsetzen durch GPS-Geschwindigkeit '
-            '(${(validSpeed * 3.6).toStringAsFixed(1)} km/h)',
+            '(${(validSpeed * 3.6).toStringAsFixed(1)}\u202Fkm/h)',
           ));
           resume(manual: false);
         }
@@ -815,8 +802,7 @@ class TrackRecordingService {
     // verwendet wird; ein zusätzlicher, eigener Standort-Stream (wie ihn
     // die Kompass-Seite über AltitudeService nutzt) ist dafür NICHT
     // nötig.
-    final positionAccuracy =
-        position.accuracy.isFinite && position.accuracy >= 0 ? position.accuracy : null;
+    final positionAccuracy = position.accuracy.isFinite && position.accuracy >= 0 ? position.accuracy : null;
     // NEU (README Abschnitt 54): NN-Korrektur (Android MSL) auf die
     // GPS-Höhe, bevor sie als Referenz dient bzw. gespeichert wird.
     final correction = AltitudeCorrection.instance;
@@ -830,8 +816,7 @@ class TrackRecordingService {
       referenceLatitude: position.latitude,
       referenceLongitude: position.longitude,
       referencePositionAccuracyMeters: positionAccuracy,
-      referenceAltitudeAccuracyMeters:
-          position.altitudeAccuracy.isFinite ? position.altitudeAccuracy : null,
+      referenceAltitudeAccuracyMeters: position.altitudeAccuracy.isFinite ? position.altitudeAccuracy : null,
     );
 
     // NEU (README Abschnitt 27): Bevorzugt die präzisere, kalibrierte
@@ -905,8 +890,7 @@ class TrackRecordingService {
   /// in der Liste gespeicherter Tracks auf (siehe TrackStorageService.loadAll).
   Future<void> _maybeSaveCheckpoint() async {
     final now = DateTime.now();
-    if (_lastCheckpointSavedAt != null &&
-        now.difference(_lastCheckpointSavedAt!) < _minCheckpointInterval) {
+    if (_lastCheckpointSavedAt != null && now.difference(_lastCheckpointSavedAt!) < _minCheckpointInterval) {
       return;
     }
     final start = _startTime;
@@ -927,7 +911,7 @@ class TrackRecordingService {
       // Aufzeichnung bis zu diesem Zeitpunkt noch aktiv lief, falls der
       // Prozess danach unerwartet endet.
       unawaited(
-        DiagnosticLogService.instance.log('Checkpoint gesichert (${_points.length} Punkte)'),
+        DiagnosticLogService.instance.log('Checkpoint gesichert (${_points.length}\u202FPunkte)'),
       );
     } catch (_) {
       // Checkpoint ist ein reines Sicherheitsnetz - ein fehlgeschlagener
@@ -978,9 +962,7 @@ class TrackRecordingService {
       final startTime = DateTime.parse(json['startTime'] as String);
       final recoveredJourneyId = json['journeyId'] as String?;
       final recoveredProfile = json['profile'] as String?;
-      final points = (json['points'] as List)
-          .map((p) => TrackPoint.fromJson(p as Map<String, dynamic>))
-          .toList();
+      final points = (json['points'] as List).map((p) => TrackPoint.fromJson(p as Map<String, dynamic>)).toList();
       if (points.length < 2) {
         // Zu wenige Punkte für einen sinnvollen Track (z. B. Checkpoint
         // unmittelbar nach dem allerersten Punkt geschrieben, dann
@@ -1089,7 +1071,7 @@ class TrackRecordingService {
     _updatesController.add(null);
     unawaited(DiagnosticLogService.instance.log(
       'Pausiert (${_autoPaused ? 'automatisch, Stillstand' : 'manuell'}), '
-      '${_points.length} Punkte bisher',
+      '${_points.length}\u202FPunkte bisher',
     ));
     // NEU (README Abschnitt 22): Plant die Erinnerungs-Benachrichtigung -
     // bewusst hier im gemeinsamen Pfad für MANUELLE und AUTOMATISCHE
@@ -1209,8 +1191,8 @@ class TrackRecordingService {
     _lastInterruptionReason = null;
     _updatesController.add(null);
     unawaited(DiagnosticLogService.instance.log(
-      'Beendet: "$name", ${_points.length} Punkte, '
-      '${_distanceMeters.toStringAsFixed(0)} m',
+      'Beendet: "$name", ${_points.length}\u202FPunkte, '
+      '${_distanceMeters.toStringAsFixed(0)}\u202Fm',
     ));
 
     if (!wasActive || _points.length < 2 || start == null) {
@@ -1248,7 +1230,7 @@ class TrackRecordingService {
     // NEU: siehe Kommentar in stop().
     await _deleteCheckpointIfExists();
     stepCounter?.endSession();
-    unawaited(DiagnosticLogService.instance.log('Verworfen (${_points.length} Punkte)'));
+    unawaited(DiagnosticLogService.instance.log('Verworfen (${_points.length}\u202FPunkte)'));
     _points.clear();
     _distanceMeters = 0;
     _pausedDuration = Duration.zero;

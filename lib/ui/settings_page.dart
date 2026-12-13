@@ -251,11 +251,11 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
               ),
               ButtonSegment(
                 value: StartGridColumns.one,
-                label: StackedSegmentLabel(icon: Icons.view_agenda, text: '1 Spalte'),
+                label: StackedSegmentLabel(icon: Icons.view_agenda, text: '1\u202FSpalte'),
               ),
               ButtonSegment(
                 value: StartGridColumns.two,
-                label: StackedSegmentLabel(icon: Icons.grid_view, text: '2 Spalten'),
+                label: StackedSegmentLabel(icon: Icons.grid_view, text: '2\u202FSpalten'),
               ),
             ],
             showSelectedIcon: false,
@@ -821,7 +821,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
   /// aktuell angezeigte Höhe bekannt ist.
   Widget _buildAltitudeCalibrationSection(BuildContext context) {
     final offset = widget.preferences.altitudeManualOffsetMeters;
-    final offsetText = offset == 0 ? 'kein Versatz' : '${offset >= 0 ? '+' : ''}${offset.toStringAsFixed(1).replaceAll('.', ',')} m';
+    final offsetText = offset == 0 ? 'kein Versatz' : '${offset >= 0 ? '+' : ''}${offset.toStringAsFixed(1).replaceAll('.', ',')}\u202Fm';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -997,7 +997,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
         AutoHyphenatingText(
           minutes == 0
               ? 'Keine Erinnerung - eine Pause kann beliebig lange bestehen bleiben.'
-              : 'Erinnert nach $minutes ${minutes == 1 ? 'Minute' : 'Minuten'} '
+              : 'Erinnert nach $minutes\u202F${minutes == 1 ? 'Minute' : 'Minuten'} '
                   'ununterbrochener Pause.',
           style: Theme.of(context).textTheme.bodySmall,
         ),

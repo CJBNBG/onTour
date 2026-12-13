@@ -207,7 +207,7 @@ class _CompassPageState extends State<CompassPage> {
     final reading = _reading;
     if (reading?.isDisturbed == true) return 'Genauigkeit: gestört';
     if (reading?.accuracyDegrees != null) {
-      return 'Genauigkeit: ± ${_degreeFormat.format(reading!.accuracyDegrees!)}°';
+      return 'Genauigkeit: ±\u202F${_degreeFormat.format(reading!.accuracyDegrees!)}°';
     }
     return 'Genauigkeit: unbekannt';
   }
@@ -220,8 +220,8 @@ class _CompassPageState extends State<CompassPage> {
   String get _declinationText {
     final declination = _compassService.declinationDegrees;
     if (declination == null) return 'Missweisung: unbekannt (magnetischer Kurs)';
-    final direction = declination >= 0 ? 'O' : 'W';
-    return 'Missweisung: ${_declinationFormat.format(declination.abs())}° $direction';
+    final direction = declination >= 0 ? 'Ost' : 'West';
+    return 'Missweisung: ${_declinationFormat.format(declination.abs())}°\u202F$direction';
   }
 
   /// Textstil der Genauigkeitsangabe unter dem Kurs (einheitlich für alle

@@ -577,7 +577,7 @@ class _StartPageState extends State<StartPage> {
       slot: slot,
       onTap: onTap,
       headerTrailing: headerTrailing,
-        tooltip: tooltip,
+      tooltip: tooltip,
       child: Column(
         children: [
           Expanded(
@@ -660,13 +660,13 @@ class _StartPageState extends State<StartPage> {
               'im Freien.',
             ),
             const SizedBox(height: 12),
-            Text('Angezeigt: ${_oneDecimal.format(shown)} m'),
+            Text('Angezeigt: ${_oneDecimal.format(shown)}\u202Fm'),
             Text(
               correction.hasMslCorrection
-                  ? 'NN-Korrektur (Android): ${_signed(correction.mslCorrectionMeters)} m'
+                  ? 'NN-Korrektur (Android): ${_signed(correction.mslCorrectionMeters)}\u202Fm'
                   : (correction.mslSupported ? 'NN-Korrektur (Android): noch nicht ermittelt' : 'NN-Korrektur (Android): erst ab Android 14'),
             ),
-            Text('Manueller Versatz: ${_signed(currentOffset)} m'),
+            Text('Manueller Versatz: ${_signed(currentOffset)}\u202Fm'),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
@@ -815,7 +815,7 @@ class _StartPageState extends State<StartPage> {
           value: '-',
           subtitle: 'Zählt nur während einer Aufzeichnung',
           onTap: _showStepDebug,
-        tooltip: AppTooltips.stepDiagnostics,
+          tooltip: AppTooltips.stepDiagnostics,
         );
       }
       return _valueTile(
@@ -847,7 +847,7 @@ class _StartPageState extends State<StartPage> {
       value: fmt(steps.stepsToday),
       subtitle: session != null ? 'Aufzeichnung: ${TrackFormatter.formatSteps(session)}' : note,
       onTap: _showStepDebug,
-        tooltip: AppTooltips.stepDiagnostics,
+      tooltip: AppTooltips.stepDiagnostics,
     );
   }
 
@@ -867,7 +867,7 @@ class _StartPageState extends State<StartPage> {
       slot: SlotType.course,
       compact: compact,
       value: course == null ? '-' : '${_noDecimal.format(course)}°',
-      subtitle: problem ?? (course == null ? 'GPS-Kurs erst ab ca. 4 km/h' : null),
+      subtitle: problem ?? (course == null ? 'GPS-Kurs erst ab ca. 4\u202Fkm/h' : null),
       subtitleIsError: problem != null,
     );
   }
@@ -879,7 +879,7 @@ class _StartPageState extends State<StartPage> {
     final String? subtitle;
     if (altitude != null) {
       value = (_live.altitudeFromBarometer ? _oneDecimal : _noDecimal).format(altitude);
-      subtitle = 'ü. NN';
+      subtitle = 'ü.\u202FNN';
     } else if (_live.altitudePending) {
       value = '…';
       subtitle = 'wird ermittelt';
@@ -954,7 +954,7 @@ class _StartPageState extends State<StartPage> {
         line.contains(': ') ? line.substring(line.indexOf(': ') + 2) : line,
     ];
     final accuracy = _live.positionAccuracyMeters;
-    final accuracyText = accuracy == null ? 'Genauigkeit unbekannt' : 'Genauigkeit ± ${_noDecimal.format(accuracy)} m';
+    final accuracyText = accuracy == null ? 'Genauigkeit unbekannt' : 'Genauigkeit ±\u202F${_noDecimal.format(accuracy)}\u202Fm';
     final lineStyle = (compact ? theme.textTheme.titleMedium : theme.textTheme.titleLarge)?.copyWith(fontWeight: FontWeight.bold);
     final linesColumn = Column(
       mainAxisSize: MainAxisSize.min,
