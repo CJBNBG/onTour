@@ -6,11 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../models/journey.dart';
+import '../models/journey_leg_color_mode.dart';
 import '../models/start_grid_columns.dart';
 import '../models/user_profile.dart';
 import '../services/altitude_correction.dart';
 import '../services/app_preferences.dart';
 import '../services/device_status_service.dart';
+import '../services/journey_storage_service.dart';
 import '../services/live_data_service.dart';
 import '../services/pressure_trend_service.dart';
 import '../services/step_counter_service.dart';
@@ -20,6 +23,7 @@ import '../util/coordinate_formatter.dart';
 import '../util/speed_formatter.dart';
 import '../util/track_formatter.dart';
 import '../models/step_count_mode.dart';
+import 'journey_detail_page.dart';
 import 'widgets/compass_dial.dart';
 import 'widgets/recording_indicator.dart';
 import 'widgets/camping_data_section.dart';
@@ -91,6 +95,16 @@ class _StartPageState extends State<StartPage> {
   static const double _compactTallTileHeight = 88;
   static const double _compactMapTileHeight = 96;
 
+  final JourneyStorageService _journeyStorage = JourneyStorageService();
+
+  /// Die aktive Tour für die Tour-Kachel - null, wenn keine aktiv ist.
+  Journey? _journey;
+
+  /// Hält die Tour-Kachel aktuell, wenn eine Aufzeichnung startet oder endet
+  /// (nur bei Änderung von Zustand/Tour, nicht bei jedem GPS-Punkt).
+  StreamSubscription<void>? _recordingSubscription;
+  String? _recordingKey;
+
   late final LiveDataService _live = LiveDataService(
     status: widget.status,
     pressureService: widget.pressureService,
@@ -106,11 +120,30 @@ class _StartPageState extends State<StartPage> {
     WakelockPlus.enable();
     widget.preferences.addListener(_syncRequirements);
     _syncRequirements();
+    _recordingKey = _recordingKeyNow();
+    _recordingSubscription = widget.recordingService.updates.listen((_) {
+      final key = _recordingKeyNow();
+      if (key == _recordingKey) return;
+      _recordingKey = key;
+      if (mounted) setState(() {});
+    });
+  }
+
+  String _recordingKeyNow() => '${widget.recordingService.state.name}|${widget.recordingService.journeyId}';
+
+  /// Lädt die aktive Tour (bei Start der Seite und wenn sich die aktive Tour
+  /// in den Einstellungen ändert).
+  Future<void> _loadJourney() async {
+    final id = widget.preferences.activeJourneyId;
+    final journey = id == null ? null : await _journeyStorage.load(id);
+    if (!mounted) return;
+    setState(() => _journey = (journey != null && journey.status == JourneyStatus.active) ? journey : null);
   }
 
   /// Passt die laufenden Sensoren an die aktuelle Slot-Belegung an (bei
   /// Start und bei jedem Profil-/Belegungswechsel).
   void _syncRequirements() {
+    if (widget.preferences.activeJourneyId != _journey?.id) unawaited(_loadJourney());
     final profile = widget.preferences.userProfile;
     _live.setRequirements(
       profile == null ? <SlotType>{} : widget.preferences.slotsFor(profile).toSet(),
@@ -120,6 +153,7 @@ class _StartPageState extends State<StartPage> {
   @override
   void dispose() {
     widget.preferences.removeListener(_syncRequirements);
+    _recordingSubscription?.cancel();
     _live.dispose();
     WakelockPlus.disable();
     super.dispose();
@@ -172,6 +206,33 @@ class _StartPageState extends State<StartPage> {
     );
   }
 
+  /// Beschriftung eines Profils in der Leiste. Werden die Etappen auf der
+  /// Karte nach Profil eingefärbt (Einstellungen → Anzeige → Touren), liegt
+  /// die Profilfarbe als blasser Hintergrund hinter dem Text - so sieht man
+  /// schon hier, in welcher Farbe das Profil später erscheint. Bei der
+  /// Einfärbung "Je Etappe" bleibt der Text ohne Hintergrund.
+  Widget _buildProfileLabel(UserProfile profile) {
+    final text = Text(
+      profile.shortLabel,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.fade,
+    );
+    if (widget.preferences.journeyLegColorMode != JourneyLegColorMode.perProfile || !widget.preferences.showProfileColorOnStart) {
+      return text;
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: widget.preferences.profileColor(profile).withValues(alpha: 0.28),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        child: text,
+      ),
+    );
+  }
+
   Widget _buildProfileRailButtons(BuildContext context, UserProfile? selected) {
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
@@ -188,12 +249,7 @@ class _StartPageState extends State<StartPage> {
                     icon: Icon(profile.icon),
                     // Bewusst normales Text-Widget (kurze Einzeiler in
                     // beengtem Layout, siehe README Abschnitt 13).
-                    label: Text(
-                      profile.shortLabel,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.fade,
-                    ),
+                    label: _buildProfileLabel(profile),
                   ),
               ],
             ),
@@ -382,6 +438,8 @@ class _StartPageState extends State<StartPage> {
         return _buildPositionTile(context, compact);
       case SlotType.compass:
         return _buildCompassTile(context);
+      case SlotType.journey:
+        return _buildJourneyTile(context, compact);
       case SlotType.mapPreset:
         return _buildMapPresetTile(context, profile, compact);
     }
@@ -537,7 +595,7 @@ class _StartPageState extends State<StartPage> {
         text: value,
         style: base?.copyWith(fontWeight: FontWeight.bold),
         children: [
-          if (unit != null) TextSpan(text: ' $unit', style: theme.textTheme.titleMedium),
+          if (unit != null) TextSpan(text: '\u202F$unit', style: theme.textTheme.titleMedium),
         ],
       ),
     );
@@ -621,7 +679,7 @@ class _StartPageState extends State<StartPage> {
 
   // ==== Kacheln ====
 
-  static String _signed(double v) => '${v >= 0 ? '+' : ''}${_oneDecimal.format(v)}';
+  static String _signed(double v) => '${v > 0 ? '+' : ''}${_oneDecimal.format(v)}';
 
   /// Dialog zur manuellen Höhenkalibrierung (README Abschnitt 54, seit
   /// Abschnitt 61 hier statt auf der Kompass-Seite): Der Nutzer gibt eine
@@ -655,7 +713,7 @@ class _StartPageState extends State<StartPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Gib die tatsächliche Höhe deines Standorts ein (m ü. NN, z. B. von '
+              'Gib die tatsächliche Höhe deines Standorts ein (m ü. NN, z.B. von '
               'einem Höhenpunkt oder einer Karte). Am besten nach einigen Minuten '
               'im Freien.',
             ),
@@ -867,7 +925,7 @@ class _StartPageState extends State<StartPage> {
       slot: SlotType.course,
       compact: compact,
       value: course == null ? '-' : '${_noDecimal.format(course)}°',
-      subtitle: problem ?? (course == null ? 'GPS-Kurs erst ab ca. 4\u202Fkm/h' : null),
+      subtitle: problem ?? (course == null ? 'GPS-Kurs erst ab ca.\u202F4\u202Fkm/h' : null),
       subtitleIsError: problem != null,
     );
   }
@@ -879,7 +937,7 @@ class _StartPageState extends State<StartPage> {
     final String? subtitle;
     if (altitude != null) {
       value = (_live.altitudeFromBarometer ? _oneDecimal : _noDecimal).format(altitude);
-      subtitle = 'ü.\u202FNN';
+      subtitle = 'ü. NN';
     } else if (_live.altitudePending) {
       value = '…';
       subtitle = 'wird ermittelt';
@@ -922,7 +980,7 @@ class _StartPageState extends State<StartPage> {
       compact: compact,
       value: _oneDecimal.format(reading.hPa),
       unit: 'hPa',
-      subtitle: category == null ? 'Trend: sammle Daten …' : '${category.arrow} ${category.label}',
+      subtitle: category == null ? 'Trend: sammle Daten …' : '${category.arrow}\u202F${category.label}',
     );
   }
 
@@ -1033,6 +1091,62 @@ class _StartPageState extends State<StartPage> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Tag der Tour (Kalendertage seit dem Start, der Starttag ist Tag 1).
+  int _tourDay(Journey journey) {
+    final start = DateTime.utc(journey.startTime.year, journey.startTime.month, journey.startTime.day);
+    final now = DateTime.now();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    return today.difference(start).inDays + 1;
+  }
+
+  Future<void> _openJourney(Journey journey) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => JourneyDetailPage(journey: journey, preferences: widget.preferences),
+      ),
+    );
+    if (!mounted) return;
+    await _loadJourney();
+  }
+
+  /// Tour-Kachel (README Abschnitt 72ff.): Strecke der aktiven Tour, dazu Name,
+  /// Tag, Etappenzahl und - während einer Etappe - "Etappe läuft". Antippen
+  /// öffnet die Tour; ohne aktive Tour führt es zur Karte, wo sich eine Tour
+  /// starten lässt. Die Strecke zählt nur Etappen im Profil der Tour (wie auf
+  /// der Detailseite) und folgt deren Einheiten (sm bei Segeln).
+  Widget _buildJourneyTile(BuildContext context, bool compact) {
+    final journey = _journey;
+    if (journey == null) {
+      return _valueTile(
+        context,
+        slot: SlotType.journey,
+        compact: compact,
+        value: '-',
+        subtitle: 'Keine aktive Tour',
+        onTap: () => widget.onOpenTab(_tabTrack),
+        tooltip: AppTooltips.openMap,
+      );
+    }
+    final legs = journey.legs.length;
+    final recording = widget.recordingService.state != RecordingState.idle && widget.recordingService.journeyId == journey.id;
+    final subtitle = [
+      journey.name,
+      'Tag\u202F${_tourDay(journey)}',
+      // legs == 1 ? 'bisher 1\u202FEtappe' : 'bisher $legs\u202FEtappen',
+      if (recording) '${legs + 1}. Etappe läuft' else 'keine aktive Aufzeichnung',
+    ].join('\n');
+    return _valueTile(
+      context,
+      slot: SlotType.journey,
+      compact: compact,
+      value: TrackFormatter.formatDistance(journey.totalDistanceMeters, nautical: journey.profile == UserProfile.sailor),
+      subtitle: subtitle,
+      onTap: () => _openJourney(journey),
+      tooltip: AppTooltips.journeyShow,
+      headerTrailing: Icon(journey.profile.icon, size: 18, color: Theme.of(context).colorScheme.primary),
     );
   }
 

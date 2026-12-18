@@ -19,6 +19,7 @@ enum SlotType {
   pressure(label: 'Luftdruck', icon: Icons.compress),
   position(label: 'Position', icon: Icons.my_location),
   compass(label: 'Kompass', icon: Icons.explore),
+  journey(label: 'Tour', icon: Icons.link),
   mapPreset(label: 'Kartenvorwahl', icon: Icons.layers);
 
   final String label;
@@ -59,6 +60,7 @@ enum UserProfile {
       SlotType.compass,
       SlotType.course,
       SlotType.speed,
+      SlotType.journey,
       SlotType.position,
       SlotType.pressure,
       SlotType.mapPreset,
@@ -95,6 +97,7 @@ enum UserProfile {
     defaultUnit: SpeedUnit.kilometersPerHour,
     defaultSlots: [
       SlotType.speed,
+      SlotType.journey,
       SlotType.altitude,
       SlotType.compass,
       SlotType.position,

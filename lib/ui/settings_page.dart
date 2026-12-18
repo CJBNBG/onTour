@@ -251,11 +251,11 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
               ),
               ButtonSegment(
                 value: StartGridColumns.one,
-                label: StackedSegmentLabel(icon: Icons.view_agenda, text: '1\u202FSpalte'),
+                label: StackedSegmentLabel(icon: Icons.view_agenda, text: '1 Spalte'),
               ),
               ButtonSegment(
                 value: StartGridColumns.two,
-                label: StackedSegmentLabel(icon: Icons.grid_view, text: '2\u202FSpalten'),
+                label: StackedSegmentLabel(icon: Icons.grid_view, text: '2 Spalten'),
               ),
             ],
             showSelectedIcon: false,
@@ -610,6 +610,16 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
+          title: const Text('Profilfarbe in der Profilleiste zeigen'),
+          subtitle: const Text(
+            'Hinterlegt auf der Start-Seite den Profilnamen mit seiner Farbe - '
+            'nur bei der Einfärbung "Je Profil".',
+          ),
+          value: prefs.showProfileColorOnStart,
+          onChanged: prefs.setShowProfileColorOnStart,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: const Text('Etappen in der Track-Liste zeigen'),
           subtitle: const Text(
             'Mit Kettensymbol. Ausgeblendete Etappen bleiben in ihrer '
@@ -821,7 +831,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
   /// aktuell angezeigte Höhe bekannt ist.
   Widget _buildAltitudeCalibrationSection(BuildContext context) {
     final offset = widget.preferences.altitudeManualOffsetMeters;
-    final offsetText = offset == 0 ? 'kein Versatz' : '${offset >= 0 ? '+' : ''}${offset.toStringAsFixed(1).replaceAll('.', ',')}\u202Fm';
+    final offsetText = offset == 0 ? 'kein Versatz' : '${offset >= 0 ? '+' : ''}${offset.toStringAsFixed(1).replaceAll('.', ',')} m';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -997,7 +1007,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
         AutoHyphenatingText(
           minutes == 0
               ? 'Keine Erinnerung - eine Pause kann beliebig lange bestehen bleiben.'
-              : 'Erinnert nach $minutes\u202F${minutes == 1 ? 'Minute' : 'Minuten'} '
+              : 'Erinnert nach $minutes ${minutes == 1 ? 'Minute' : 'Minuten'} '
                   'ununterbrochener Pause.',
           style: Theme.of(context).textTheme.bodySmall,
         ),

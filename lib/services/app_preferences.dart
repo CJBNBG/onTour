@@ -52,6 +52,7 @@ class AppPreferences extends ChangeNotifier {
   static const _activeJourneyKey = 'activeJourneyId';
   static const _journeyLegColorModeKey = 'journeyLegColorMode';
   static const _showJourneyLegsKey = 'showJourneyLegsInTrackList';
+  static const _showProfileColorOnStartKey = 'showProfileColorOnStart';
   static const _profileLegColorKeyPrefix = 'profileLegColor_';
 
   /// Version des Hinweises "keine Navigation" (siehe README Abschnitt 70,
@@ -102,6 +103,19 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_journeyLegColorModeKey, mode.name);
+  }
+
+  /// NEU: Profilfarbe als blasser Hintergrund des Profilnamens in der
+  /// Profilleiste der Start-Seite - nur wirksam bei der Etappeneinfärbung
+  /// "Je Profil". Standard: an.
+  bool _showProfileColorOnStart = true;
+  bool get showProfileColorOnStart => _showProfileColorOnStart;
+
+  Future<void> setShowProfileColorOnStart(bool value) async {
+    _showProfileColorOnStart = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_showProfileColorOnStartKey, value);
   }
 
   /// NEU: Etappen mehrteiliger Aufzeichnungen (mit Kettensymbol) auch in der
@@ -439,6 +453,7 @@ class AppPreferences extends ChangeNotifier {
       }
     }
     _showJourneyLegsInTrackList = prefs.getBool(_showJourneyLegsKey) ?? true;
+    _showProfileColorOnStart = prefs.getBool(_showProfileColorOnStartKey) ?? true;
     for (final profile in UserProfile.values) {
       final storedColor = prefs.getInt('$_profileLegColorKeyPrefix${profile.name}');
       if (storedColor != null) _profileColors[profile] = storedColor;

@@ -1,7 +1,7 @@
 name: ontour
 description: Kompass-, Tacho- und Karten-App für Android
 publish_to: 'none'
-version: 1.1.4+54
+version: 1.1.5+55
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -43,7 +43,7 @@ dependencies:
 
   # Liefert das app-eigene Dokumentenverzeichnis, in dem aufgezeichnete
   # Tracks als JSON-Dateien abgelegt werden (siehe track_storage_service.dart)
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
 
   # XML-Erzeugung/-Parsing für den GPX-Import/-Export von Tracks
   # (siehe util/gpx_converter.dart, README Abschnitt 20)
@@ -70,12 +70,14 @@ dependencies:
   # NEU (siehe README Abschnitt 45): Oeffnet die Play-Store-Entwicklerseite
   # (Liste aller Apps des Autors) vom Info-Bildschirm aus.
   url_launcher: ^6.3.3
-  material_ui: ^1.13.0
+  material_ui: ^1.14.0
   cupertino_ui: ^1.1.8
 
   in_app_update: ^5.0.0   # verlangt Flutter 3.44 / Dart 3.12 oder neuer
 
   image_picker: ^1.2.4
+  gal: ^3.0.2
+  image: ^4.13.1
 
 
 dev_dependencies:

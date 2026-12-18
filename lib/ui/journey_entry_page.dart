@@ -75,12 +75,15 @@ class _JourneyEntryPageState extends State<JourneyEntryPage> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final name = await _photoService.takePhoto(widget.journeyId);
-      if (name != null && mounted) {
+      final shot = await _photoService.takePhoto(widget.journeyId);
+      if (shot != null && mounted) {
         setState(() {
-          _photos.add(name);
-          _added.add(name);
+          _photos.add(shot.name);
+          _added.add(shot.name);
         });
+        if (!shot.inGallery) {
+          _showError('Das Foto wurde nicht in der Galerie gespeichert.');
+        }
       }
     } catch (_) {
       _showError('Das Foto konnte nicht aufgenommen werden.');

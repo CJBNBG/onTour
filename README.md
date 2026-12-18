@@ -3980,10 +3980,6 @@ auf der Journey-Karte.
 
 ## 84: onTour – Logbuch für Touren: Notizen und Fotos (Schritt 4)
 
-Basis: der Projektstand mit Version 1.1.3-54 (Projektspeicher). Dieses ZIP
-enthält nur die neuen und die geänderten Dateien; dieselben Änderungen stehen
-als `onTour_v10_notizen_fotos.patch` bereit.
-
 ## 1. pubspec.yaml
 Unter `dependencies:` ergänzen, dann `flutter pub get`:
 
@@ -4013,3 +4009,67 @@ neuer testen, ob "Foto aufnehmen" die Kamera-App startet.
 - Tour löschen entfernt auch die Foto-Kopien.
 - Info-Seite: Absatz zu Fotos angepasst.
 
+## 85: onTour – Foto-Original in der Galerie, Profilfarbe auf der Start-Seite
+
+## 1. pubspec.yaml
+Unter `dependencies:` ergänzen, dann `flutter pub get`:
+
+    gal: ^2.3.0
+    image: ^4.2.0
+
+Ab Android 10 braucht das Speichern in die Galerie keine Berechtigung. Falls du
+Android 9 und älter unterstützt, ist zusätzlich im AndroidManifest nötig:
+
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+
+## 2. Fotos
+- Mit der Kamera aufgenommene Fotos werden in Originalauflösung im Galerie-Album
+  "onTour" gespeichert (zusätzlich zur Kopie in der Tour).
+- Die Kopie in der Tour wird weiterhin auf höchstens 1600 px verkleinert (jetzt
+  mit dem Paket `image` in einem eigenen Isolate, inkl. EXIF-Drehung; schlägt das
+  fehl, wird das Original unverändert kopiert).
+- Aus der Galerie gewählte Fotos liegen dort schon; für sie bleibt es bei der
+  verkleinerten Kopie.
+- Gelingt das Speichern in die Galerie nicht, erscheint ein Hinweis.
+- Info-Seite: Absatz ergänzt. Bitte auch Datenschutzerklärung und Play-Console-
+  Angaben entsprechend ergänzen (Fotos zusätzlich in der Galerie des Geräts).
+
+## 3. Start-Seite
+Ist unter Einstellungen → Anzeige → Touren die Etappenfarbe "Je Profil" gewählt,
+liegt hinter dem Profilnamen in der Profilleiste die Profilfarbe als blasser
+Hintergrund (28 % Deckkraft). Bei "Je Etappe" bleibt der Text ohne Hintergrund.
+
+## 86: onTour – Profilfarbe abschaltbar, Tour-Kachel auf der Start-Seite
+
+## 1. Profilfarbe in der Profilleiste abschaltbar
+Einstellungen → Anzeige → Touren: neuer Schalter "Profilfarbe in der
+Profilleiste zeigen" (Standard: an). Er wirkt nur bei der Einfärbung "Je Profil";
+bei "Je Etappe" gibt es ohnehin keinen Hintergrund.
+
+## 2. Tour-Kachel auf der Start-Seite
+- Neuer Kacheltyp "Tour" (Einstellungen → Start → "Anzeige hinzufügen").
+- Standardmäßig neu in den Profilen Segeln (nach "Tempo") und Reisen (nach
+  "Tempo"). Hast du die Anzeigen eines Profils selbst angepasst, bleibt deine
+  Belegung unverändert - dann die Kachel dort über "Anzeige hinzufügen" ergänzen
+  (oder "Standard wiederherstellen").
+- Inhalt bei aktiver Tour: Strecke (nur Etappen im Profil der Tour, sm beim
+  Segeln), darunter Name der Tour, "Tag n", Zahl der Etappen und - während einer
+  Etappe - "Etappe läuft". Das Symbol des Tour-Profils steht in der Kopfzeile.
+- Antippen öffnet die Tour (Karte, Details, Logbuch). Ohne aktive Tour steht
+  "Keine aktive Tour", Antippen öffnet die Karte (dort lässt sich eine Tour starten).
+- Die Kachel aktualisiert sich beim Öffnen der Seite, bei Änderung der aktiven Tour
+  und wenn eine Aufzeichnung startet oder endet.
+
+## 87: onTour – Tour jederzeit umbenennen
+
+## Menü der Tourkarte (Karten-Seite, drei Punkte rechts)
+- Neu: "Tour umbenennen" - jederzeit, auch während einer laufenden Etappe. Der Dialog
+  ist vorbelegt mit dem aktuellen Namen; ein leerer oder unveränderter Name
+  ändert nichts. Der Name steht nur in der Tour selbst, die Etappen behalten ihre
+  eigenen Namen.
+- "Tour beenden" wie bisher nur im Ruhezustand: Während einer Etappe ist der
+  Menüpunkt ausgegraut (Beenden geht dann über den Haken im "Beenden"-Dialog).
+  Früher war dadurch das ganze Menü während einer Etappe gesperrt.
+- Tooltip des Menüs: "Tour umbenennen oder beenden".
+
+Die Tour-Kachel der Start-Seite zeigt den neuen Namen beim nächsten Öffnen der Seite.

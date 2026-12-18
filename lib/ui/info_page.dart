@@ -345,8 +345,10 @@ class _InfoPageState extends State<InfoPage> {
               'Fotos für Tour-Notizen nimmst du über die Kamera-App auf oder '
               'wählst sie in der Android-Fotoauswahl aus; onTour sieht nur '
               'die Fotos, die du dort bestätigst, und speichert eine '
-              'verkleinerte Kopie auf deinem Gerät. Sonst greift onTour nicht '
-              'auf Fotos, Kamera, Kontakte, Mikrofon oder Nachrichten zu.',
+              'verkleinerte Kopie auf deinem Gerät. Aufgenommene Fotos legt '
+              'onTour zusätzlich in voller Auflösung im Galerie-Album '
+              '"onTour" ab. Sonst greift onTour nicht auf Fotos, Kamera, '
+              'Kontakte, Mikrofon oder Nachrichten zu.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 24),

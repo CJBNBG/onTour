@@ -430,14 +430,15 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
   /// die erste Etappe.
   Future<void> _handleStartJourney() async {
     final name = await showStartJourneyDialog(context, Journey.suggestName(DateTime.now()));
-    if (name == null || !mounted) return;
+    if (name == null || !context.mounted) return;
     final journey = Journey.create(
       name: name,
       profile: widget.preferences.userProfile ?? UserProfile.sailor,
     );
+    debugPrint('journey.name=${journey.name}');
     await _journeyStorage.save(journey);
     await widget.preferences.setActiveJourneyId(journey.id);
-    if (!mounted) return;
+    if (!context.mounted) return;
     setState(() => _activeJourney = journey);
     await _handleStart(journeyId: journey.id);
   }
@@ -527,6 +528,28 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Eintrag im Logbuch gespeichert.')),
     );
+  }
+
+  /// Benennt die aktive Tour um (Menü der Statuskarte) - jederzeit möglich,
+  /// auch während einer laufenden Etappe. Der Name steht nur in der Tour
+  /// selbst; die Etappen behalten ihre eigenen Namen.
+  Future<void> _handleRenameJourney() async {
+    final journey = _activeJourney;
+    if (journey == null) return;
+    final newName = await showRenameTrackDialog(
+      context,
+      journey.name,
+      title: 'Tour umbenennen',
+      label: 'Name',
+    );
+    if (newName == null || !context.mounted) return;
+    // Frisch laden: Eine Etappe kann zwischenzeitlich gespeichert worden sein.
+    final stored = await _journeyStorage.load(journey.id);
+    if (stored == null) return;
+    final renamed = stored.copyWith(name: newName);
+    await _journeyStorage.save(renamed);
+    if (!context.mounted) return;
+    setState(() => _activeJourney = renamed);
   }
 
   /// Beendet die aktive Journey (Menü der Statuskarte) nach Rückfrage.
@@ -1620,17 +1643,17 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
         children: [
           Expanded(
             child: FilledButton.icon(
-              onPressed: () => _handleStart(),
-              icon: const Icon(Icons.fiber_manual_record),
-              label: AutoHyphenatingText('Einzeltrack'),
+              onPressed: () => _handleStart(journeyId: journey.id),
+              icon: const Icon(Icons.link),
+              label: AutoHyphenatingText('Etappe starten'),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: FilledButton.icon(
-              onPressed: () => _handleStart(journeyId: journey.id),
-              icon: const Icon(Icons.link),
-              label: AutoHyphenatingText('Etappe starten'),
+            child: OutlinedButton.icon(
+              onPressed: () => _handleStart(),
+              icon: const Icon(Icons.fiber_manual_record),
+              label: AutoHyphenatingText('Einzeltrack'),
             ),
           ),
         ],
@@ -1730,11 +1753,20 @@ class _TrackPageState extends State<TrackPage> with SingleTickerProviderStateMix
               onPressed: _handleAddEntry,
             ),
             PopupMenuButton<String>(
-              tooltip: AppTooltips.journeyEnd,
-              enabled: idle,
-              onSelected: (_) => _handleEndJourney(),
-              itemBuilder: (_) => const [
-                PopupMenuItem<String>(value: 'end', child: Text('Beenden')),
+              tooltip: AppTooltips.journeyMenu,
+              onSelected: (value) {
+                if (value == 'rename') {
+                  _handleRenameJourney();
+                } else {
+                  _handleEndJourney();
+                }
+              },
+              itemBuilder: (_) => [
+                // Umbenennen geht jederzeit, auch während einer Etappe.
+                const PopupMenuItem<String>(value: 'rename', child: Text('Tour umbenennen')),
+                // Beenden nur im Ruhezustand - während einer Etappe geschieht
+                // das über den Haken im "Beenden"-Dialog.
+                PopupMenuItem<String>(value: 'end', enabled: idle, child: const Text('Tour beenden')),
               ],
             ),
           ],

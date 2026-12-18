@@ -37,6 +37,7 @@ class AppTooltips {
   static const String journeyDelete = 'Tour löschen';
   static const String journeyStart = 'Tour starten (mehrteilig oder mehrtägig)';
   static const String journeyEnd = 'Tour beenden';
+  static const String journeyMenu = 'Tour umbenennen oder beenden';
   static const String entryAdd = 'Notiz oder Foto zur Tour hinzufügen';
   static const String photoRemove = 'Foto entfernen';
   static const String legMenu = 'Etappe bearbeiten oder entfernen';
@@ -50,6 +51,8 @@ class AppTooltips {
   // ==== Antippbare Kacheln der Start-Seite ====
   static const String openSpeed = 'Tacho öffnen';
   static const String openCompass = 'Kompass öffnen';
+  static const String openMap = 'Karte öffnen';
+  static const String journeyShow = 'Tour anzeigen';
   static const String calibrateAltitude = 'Höhe kalibrieren';
   static const String stepDiagnostics = 'Schritt-Diagnose anzeigen';
   static const String stepPermission = 'Zugriff auf Bewegung erlauben';
